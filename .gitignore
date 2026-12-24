@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+node_modules/
+dist/
+build/
+__pycache__/
+.venv/
+.wrangler/
+.dev.vars
+*.mov
+*.mp4
+*.webm
+*.wav
+.DS_Store
