@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ustad</title>
+<style>
+  body { margin: 0; min-height: 100svh; display: grid; place-content: center; gap: 20px; padding: 24px; box-sizing: border-box; background: #f22f1d; color: #fff; font: 600 18px/1.4 system-ui, sans-serif; }
+  h1 { font-size: clamp(56px, 16vw, 120px); line-height: 1; margin: 0; font-weight: 900; letter-spacing: -.04em; }
+  button { font: inherit; padding: 16px 24px; border: 0; border-radius: 14px; background: #0d0c0c; color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  p { margin: 0; min-height: 1.4em; }
+</style>
+<h1>Ustad</h1>
+<button data-line="hello">Say hello</button>
+<button data-line="half">Do half a push-up</button>
+<p role="status"></p>
+<script type="module">
+  const status = document.querySelector("p");
+  let playing;
+  for (const button of document.querySelectorAll("button"))
+    button.onclick = async () => {
+      playing?.pause();
+      status.textContent = "";
+      const audio = (playing = new Audio(`/api/say?line=${button.dataset.line}`));
+      try { await audio.play(); }
+      catch (e) { if (e.name !== "AbortError") status.textContent = "Ustad lost his voice. Try again."; }
+    };
+</script>
+</html>
