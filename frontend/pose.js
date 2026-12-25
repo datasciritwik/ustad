@@ -2,26 +2,40 @@
 const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
-const STALL = 4000; // ms without a single byte: that connection is stuck, and a fresh one is usually quick
+const CRAWL = { every: 4000, bytes: 100_000 }; // fewer bytes than this in that many ms: the connection is stuck
 
-/** Downloads a file, starting again if it stalls. `onBytes` gets how much we have so far. */
-export async function download(url, onBytes = () => {}, stall = STALL, get = fetch) {
-  for (let left = 5; ; left--) {
-    const stop = new AbortController(), parts = [];
-    let got = 0, timer;
-    const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), stall); };
-    try {
-      alive();
-      const res = await get(url, { signal: stop.signal, cache: left < 5 ? "no-store" : "default" }); // don't wait on the stuck one
-      if (!res.ok) throw new Error(`${res.status} from ${new URL(url).host}`);
-      for (const reader = res.body.getReader(); ;) {
-        const { done, value } = await reader.read();
-        if (done) return new Blob(parts);
-        alive(); parts.push(value); onBytes((got += value.length));
+/** Downloads a file. If it stops or crawls, a fresh try races it, four at most. `onBytes` gets the most any has so far. */
+export function download(url, onBytes = () => {}, crawl = CRAWL, get = fetch) {
+  return new Promise((resolve, reject) => {
+    const stop = new AbortController(), got = [];
+    let failed = 0, best = 0, before = 0, watch;
+    const finish = (settle, value) => { clearInterval(watch); stop.abort(); settle(value); };
+    const again = () => { if (got.length < 4) attempt(got.length); };
+    const attempt = async (i) => {
+      got[i] = 0;
+      const parts = [];
+      try {
+        const res = await get(url, { signal: stop.signal, cache: i ? "no-store" : "default" }); // don't queue behind the stuck one
+        if (!res.ok) throw new Error(`${res.status} from ${new URL(url).host}`);
+        for (const reader = res.body.getReader(); ;) {
+          const { done, value } = await reader.read();
+          if (done) return finish(resolve, new Blob(parts));
+          parts.push(value); got[i] += value.length;
+          if (got[i] > best) onBytes((best = got[i]));
+        }
+      } catch (e) {
+        if (stop.signal.aborted) return;
+        if (++failed === 4) finish(reject, e);
+        else if (failed === got.length) again(); // nothing else is running
       }
-    } catch (e) { if (left <= 1) throw e; onBytes(0); await new Promise((r) => setTimeout(r, Math.min(300, stall))); }
-    finally { clearTimeout(timer); }
-  }
+    };
+    attempt(0);
+    watch = setInterval(() => {
+      const all = got.reduce((a, b) => a + b, 0);
+      if (all - before < crawl.bytes) again();
+      before = all;
+    }, crawl.every);
+  });
 }
 
 /** The model is 5 MB. Keep it, so the next visit is quick. */
