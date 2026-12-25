@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { handle } from "./index.ts";
 import { LANGUAGES, SPOKEN, pick } from "../frontend/lines.js";
 import { speak } from "./sarvam.ts";
+import { HELP, LIVE_MINUTES, Meter, URGENT } from "./talk.ts";
 
 const KEY = "test-key";
 const never: typeof fetch = async () => assert.fail("should not call Sarvam");
@@ -19,7 +20,7 @@ test("asks Bulbul for his voice, and says when it fails", async () => {
 test("ten languages, with every line written and recorded", () => {
   assert.equal(Object.keys(LANGUAGES).length, 10);
   for (const [code, lines] of Object.entries(LANGUAGES)) {
-    for (const key of ["name", "half", "idle", "down", "more", "up"] as const) assert.ok(lines[key], `${code} ${key}`);
+    for (const key of ["name", "half", "idle", "short", "down", "more", "up"] as const) assert.ok(lines[key], `${code} ${key}`);
     for (const name of SPOKEN) assert.ok(statSync(new URL(`../frontend/voice/${code}/${name}.mp3`, import.meta.url)).size > 5000, `${code} ${name}`);
   }
 });
@@ -61,4 +62,23 @@ test("sends a clip to Saaras and returns only the words", async () => {
   const form = calls[0].body as FormData;
   assert.equal(form.get("model"), "saaras:v4");
   assert.equal(await (form.get("file") as Blob).text(), "clip");
+});
+
+
+
+test("the day's minutes run out, and come back at midnight in India", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-26T10:00:00Z") });
+  const kept = new Map<string, any>();
+  const m = new Meter({ storage: { get: async (k) => kept.get(k), put: async (k, v) => void kept.set(k, v) } });
+  for (let i = 0; i < LIVE_MINUTES; i++) assert.equal((await m.fetch()).status, 204);
+  assert.equal((await m.fetch()).status, 429);
+  t.mock.timers.setTime(Date.parse("2026-12-26T18:31:00Z")); // 12:01 am in India
+  assert.equal((await m.fetch()).status, 204);
+});
+
+test("every language has its own emergency line", () => {
+  assert.deepEqual(Object.keys(HELP).sort(), Object.keys(LANGUAGES).sort());
+  for (const line of Object.values(HELP)) assert.match(line, /112/);
+  for (const said of ["साँस नहीं आ रही", "Ustad, saans nahi aa rahi", "सीने में बहुत दर्द है", "I can't breathe", "மூச்சு விட முடியல"]) assert.match(said, URGENT);
+  assert.doesNotMatch("घुटने में दर्द है", URGENT);
 });
