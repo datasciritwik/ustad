@@ -1,29 +1,50 @@
 # Ustad
 
-A fitness app for people who don't want to work out.
+A strict, funny gym trainer for people who don't want to work out. He watches your squats through the camera and shouts at you in Hindi when you do half.
 
-Open it for no reason. Somehow, you end up doing one push-up.
+### [Try it: ustad.meetdev.in](https://ustad.meetdev.in)
 
-Ustad is a strict, funny trainer who watches through your camera, counts your reps and doesn't accept half ones.
+This is an early test version. Turn the sound on, put your phone at knee height or lower, and step back until it sees your feet.
 
-**Try it:** https://ustad.meetdev.in (test version, sound on)
+1. Do 5 squats. The bar shows how low to go and when to come up.
+2. Do a half one. He won't count it.
+3. Do nothing. He'll have something to say about that too.
 
-Built for the Sarvam Year-End Hackathon, 25 to 30 December 2026.
+Something broke, or he counted wrong? Tap **Copy results** and [open an issue](https://github.com/datasciritwik/ustad/issues).
 
-**Status:** day 1. He speaks with Sarvam's Bulbul v4 Flash and hears you with Saaras v4. `/test.html` checks that the camera, a song, his voice and the microphone work together on a phone. The page counts squats, refuses half ones and tells you off if you just stand there. Only one real person has tested it so far.
+## Your privacy
 
-**Planned:** Sarvam for listening, thinking and speaking. Pose detection on your device, so your video never leaves it.
+Your video never leaves your device, and we save nothing. The body tracking runs in your browser.
 
-## Run it
+## What works today
 
-You need Node 24 or newer and a [Sarvam API key](https://indus.sarvam.ai/key-management).
+- Counts squats, quick or slow, and refuses half ones
+- Speaks Hindi, using Sarvam's Bulbul v4 Flash
+- Understands Hindi and Hinglish, using Sarvam's Saaras v4. This is only on the test page (`/test`) when you run it yourself
+
+Next: talking to him during a workout, music that waits when he speaks, and more exercises.
+
+## Run it yourself
+
+You need Node 24 or newer.
 
 ```sh
 npm install
-cp .env.example .env   # then put your key in .env
 npm run dev
 ```
 
-Open http://localhost:8130. For squats, put the phone at knee height or lower: from higher up, a deep squat looks shallow. Run the tests with `npm test`; they don't use your key.
+Open http://localhost:8130. Squats work without a key.
 
-His lines are recorded in advance with `npm run voices`, so visitors never use your key. It's only needed on the server for listening. Voice clips are short, limited to 20 a minute, and never stored.
+To let him hear you, or to record new lines, copy `.env.example` to `.env` and add a [Sarvam API key](https://indus.sarvam.ai/key-management). `npm run voices` records everything in `backend/lines.ts`. The key stays on the server.
+
+`npm test` runs the tests. They don't use your key.
+
+## How it counts
+
+[`frontend/squat.js`](frontend/squat.js) compares how high your hips are above your knees with how you stand. It's plain rules, not AI, so the same squat always gets the same answer. From higher than knee height, a deep squat looks shallow, which is why the phone goes low.
+
+The body points come from MediaPipe Pose.
+
+---
+
+Built for the Sarvam Year-End Hackathon, 25 to 30 December 2026. MIT licence.
