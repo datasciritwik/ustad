@@ -53,8 +53,6 @@ To talk to him, or to record new lines, copy `.env.example` to `.env` and add a 
 
 [`backend/live.ts`](backend/live.ts) joins three Sarvam services over one connection from your browser: Saaras v4 hears you as you speak, Gemma 4 on Token Factory writes the reply, and Bulbul v4 Flash says it. `?mind=105b` tries Sarvam 105B instead. Talking stops at 3 minutes a session and 60 minutes a day across everyone, so nobody can use up the credit.
 
-`/?talk` is only the conversation, with no camera.
-
 ## How it counts
 
 [`frontend/squat.js`](frontend/squat.js) compares how high your hips are above your knees with how you stand. It's plain rules, not AI, so the same squat always gets the same answer. From higher than knee height, a deep squat looks shallow, which is why the phone goes low.
