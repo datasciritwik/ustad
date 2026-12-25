@@ -3,7 +3,7 @@
 import { LANGUAGES } from "../frontend/lines.js";
 import type { Env } from "./index.ts";
 import { DEFAULT_MIND, EARS, MINDS, MODEL, MOODS, SPEAKER, muse, type Message } from "./sarvam.ts";
-import { HELP, NOTES, URGENT, rules } from "./talk.ts";
+import { HELP, NOTES, URGENT, numbers, rules } from "./talk.ts";
 
 export const SILENCE = 200; // ms of quiet before Saaras says you've stopped
 const HOLD = 300; // ms more before he opens his mouth, in case you only paused
@@ -305,10 +305,9 @@ export class Call {
     try {
       if (URGENT.test(t.user)) cut.help = true;
       else {
-        const facts = { lang: this.lang, counted: 0, refused: 0, ...this.reps };
-        const messages: Message[] = [{ role: "system", content: rules(facts, !!this.reps) }];
+        const messages: Message[] = [{ role: "system", content: rules(this.lang, !!this.reps) }];
         for (const h of this.history.slice(-KEEP)) messages.push({ role: "user", content: h.user }, { role: "assistant", content: h.said || "…" });
-        messages.push({ role: "user", content: t.user });
+        messages.push({ role: "user", content: this.reps ? `${t.user}\n${numbers(this.reps)}` : t.user }); // what changes goes last, so Sarvam can reuse the rest
         const enough = new AbortController();
         for await (const delta of this.line.think(messages, AbortSignal.any([t.stop.signal, enough.signal]))) {
           if (stale()) return;
@@ -349,6 +348,7 @@ export class Call {
     t.times.model ??= this.now() - t.endAt;
     t.guarded = kind;
     if (!t.confirmed) return void t.held.push([piece, kind]);
+    if (kind && piece === HELP[this.lang]) this.line.browser({ type: "help", text: piece }); // on screen now, even if his voice is slow or fails
     if (!t.voiced) {
       t.voiced = true;
       if (!this.voice) this.freshVoice();

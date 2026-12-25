@@ -114,6 +114,8 @@ test("says the fixed emergency line, whether the words or the model call it", as
     await f.call.start();
     await f.ask(said);
     assert.deepEqual(f.voices.at(-1).got.filter((m: any) => m.type === "text").map((m: any) => m.data.text), [HELP.hi]);
+    assert.deepEqual(f.sent.filter((m: any) => m.type === "help").map((m: any) => m.text), [HELP.hi], "on screen before any sound");
+    assert.ok(!f.sent.some((m: any) => m.type === "say"), "his voice hasn't started yet");
   }
 });
 
@@ -126,7 +128,12 @@ test("a rep is only a fact for the next reply", async () => {
   await rest();
   assert.equal(f.prompts.length, 0);
   await f.ask("कितने हुए");
-  assert.match(f.prompts[0][0].content, /counted: 7\. Half squats refused: 2\. They just stopped short/);
+  assert.match(f.prompts[0].at(-1).content, /^कितने हुए\n\(Good squats counted: 7\. Half squats refused: 2\. They just stopped short/);
+  f.sound(f.voices[0]); await f.later(400);
+  f.call.fromBrowser({ type: "rep", kind: "counted", counted: 8, refused: 2 });
+  await f.ask("और अब");
+  assert.equal(f.prompts[1][0].content, f.prompts[0][0].content, "the rules never change mid-call");
+  assert.ok(f.prompts[1].slice(0, -1).every((m: any) => !m.content.includes("counted")), "old numbers aren't kept");
 });
 
 test("a shout from the phone cuts him, and only what he'd said is kept", async () => {
@@ -208,7 +215,7 @@ test("mid-set, grunts and counting aloud aren't for him, but real words are", as
   assert.equal(f.prompts.length, 0);
   await f.ask("थक गया हूँ यार");
   assert.equal(f.prompts.length, 1);
-  assert.match(f.prompts[0][0].content, /Good squats counted: 3/);
+  assert.match(f.prompts[0].at(-1).content, /Good squats counted: 3/);
   assert.doesNotMatch(f.prompts[0][0].content, /can't see them|no camera/);
 });
 test("squatting quietly keeps the call open", async () => {

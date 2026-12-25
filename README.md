@@ -30,7 +30,7 @@ When you run it yourself, you can also talk to him:
 - **Live conversation.** Tap Start once, then just talk. You can interrupt him. He answers about a second after you stop
 - **He shouts during the rep, not after it.** A half squat gets a recorded "Aur neeche!" straight from your device, with no network in the way. If it would come late, he stays quiet
 - **He knows when you aren't talking to him,** and checks on you if you go quiet
-- **If something hurts, he drops the act** and tells you to stop. For clear emergencies he says to call 112. He isn't a doctor, and he can miss things
+- **If something hurts, he drops the act** and tells you to stop. For clear emergencies he says to call 112, and the screen shows it too. It never dials by itself. He isn't a doctor, and he can miss things
 
 Next: switching on the conversation on the site, music that waits when he speaks, and more exercises.
 
