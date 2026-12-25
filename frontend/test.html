@@ -33,8 +33,7 @@
   <small>Your video stays on this phone. Two short voice clips go to Sarvam to be turned into words. We don't keep them.</small>
 </main>
 <script type="module">
-  const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
-  const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+  import { watchBody } from "./pose.js";
   const SONG = "sWTLNHPrRrk";
   const $ = (q) => document.querySelector(q);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -73,34 +72,32 @@
 
   // Body: counts how often the phone manages to look, and how often it sees someone.
   let looks = 0, seen = 0;
-  const watch = async (video) => {
-    const { FilesetResolver, PoseLandmarker } = await import(`${CDN}/vision_bundle.mjs`);
-    const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-    const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 1 });
-    const pose = await make("GPU").catch(() => make("CPU"));
-    let last = -1;
-    const look = () => {
-      if (video.currentTime !== last && video.videoWidth) {
-        last = video.currentTime; looks++;
-        if (pose.detectForVideo(video, performance.now()).landmarks.length) seen++;
-      }
-      requestAnimationFrame(look);
-    };
-    look();
-  };
+  const watch = (video) => watchBody(video, (body) => { looks++; if (body) seen++; });
   const speed = async (name) => {
     const from = looks, start = performance.now(); await wait(3000);
     const fps = Math.round((looks - from) / ((performance.now() - start) / 1000));
     note(name, `${fps} looks a second`, fps >= 15);
   };
 
-  const listen = async (mic) => {
+  // Saaras hears "haan" (yes) in a silent clip, so a clip with no sound in it is never sent.
+  const QUIET = 0.02; // loudest moment, from 0 to 1
+  const listen = async (mic, name) => {
     const type = ["audio/webm", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
-    if (!type) throw new Error("can't record");
+    if (!type) throw new Error("This browser can't record");
+    for (const n of [3, 2, 1]) { now(`${name} in ${n}`); await wait(700); }
+    const ears = sound.createAnalyser(), wave = new Float32Array(ears.fftSize), source = sound.createMediaStreamSource(mic);
+    source.connect(ears);
     const rec = new MediaRecorder(new MediaStream(mic.getAudioTracks()), { mimeType: type, audioBitsPerSecond: 32000 }), parts = [];
     rec.ondataavailable = (e) => parts.push(e.data);
     const ended = new Promise((r) => (rec.onstop = r));
-    rec.start(); await wait(3500); rec.stop(); await ended;
+    let peak = 0;
+    rec.start(); now("SPEAK: “Suno Ustad, gaana badlo.”");
+    for (const end = Date.now() + 4000; Date.now() < end; await wait(40)) {
+      ears.getFloatTimeDomainData(wave);
+      for (const v of wave) peak = Math.max(peak, Math.abs(v));
+    }
+    rec.stop(); await ended; source.disconnect();
+    if (peak < QUIET) throw new Error("No sound reached the microphone");
     now("Thinking…");
     const start = performance.now();
     const res = await fetch("/api/hear", { method: "POST", body: new Blob(parts, { type }) }), json = await res.json();
@@ -108,8 +105,7 @@
     return { heard: json.heard, took: ((performance.now() - start) / 1000).toFixed(1) };
   };
   const ask = async (name, mic, prompt) => {
-    now(prompt);
-    try { const { heard, took } = await listen(mic); note(name, heard ? `“${heard}” in ${took} s` : "Nothing", !!heard); }
+    try { const { heard, took } = await listen(mic, prompt); note(name, heard ? `“${heard}” in ${took} s` : "No words", !!heard); }
     catch (e) { note(name, e.message, false); }
   };
 
@@ -145,16 +141,16 @@
     song.playVideo();
     const back = await songIs(true); note("Song carries on", back ? "Yes" : "No", back);
 
-    await ask("Hears you over the song", mic, "Song still on. Say: “Suno Ustad, gaana badlo.”");
+    await ask("Hears you over the song", mic, "Song on. Get ready to speak");
     song.pauseVideo(); await songIs(false, 2000);
-    await ask("Hears you with the song off", mic, "Now without the song. Say it again: “Suno Ustad, gaana badlo.”");
+    await ask("Hears you with the song off", mic, "Song off. Get ready to speak");
     song.playVideo(); await songIs(true);
     now("Last check. Keep moving.");
     await speed("Camera at the end");
 
     song.pauseVideo(); mic.getTracks().forEach((t) => t.stop());
     results.push(navigator.userAgent);
-    now("Done. Was he loud enough? Copy the results and send them.");
+    now("Done. Did he hear your exact words? Copy the results and send them.");
     $("#copy").hidden = false;
   };
 

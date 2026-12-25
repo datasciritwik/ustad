@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8130",
-    "test": "node --test backend/*.test.ts",
+    "test": "node --test backend/*.test.ts frontend/*.test.js",
     "check": "tsc"
   },
   "devDependencies": {
