@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { squatCounter } from "./squat.js";
+import { squatCounter, trouble } from "./squat.js";
 
 // A stick person with real leg lengths, filmed by a pretend phone. No video, no real people.
 const rad = (d) => (d * Math.PI) / 180;
@@ -71,7 +71,6 @@ test("leaving halfway through adds nothing", () => {
   const f = film([]);
   for (let d = 4; d < 95; d += 4) f.show(d);
   f.gone(1000);
-  assert.equal(f.c.ready, false);
   f.stand(2000);
   assert.equal(f.c.counted + f.c.refused, 0);
   assert.equal(f.c.ready, true);
@@ -84,3 +83,86 @@ test("another person walking in mid-squat adds nothing", () => {
   assert.equal(c.counted + c.refused, 0);
 });
 test("sitting down for long isn't a squat", () => assert.deepEqual(film([95], {}, { ms: 40_000 }).reps, []));
+
+// Films one squat and notes when he could first speak, and when the squat was finally judged.
+function timing(deg, { ms = 1500, fps = 30, shake = 0.003 } = {}) {
+  const c = squatCounter(), rnd = noise(11); let now = 0, early = 0, judged = 0;
+  const show = (d) => { const rep = c.see(person(d, { shake, rnd }), now); if (c.short) early ||= now; if (rep) judged ||= now; now += 1000 / fps; };
+  while (now < 1500) show(4);
+  const from = now;
+  while (now < from + ms) show(4 + (deg - 4) * Math.sin((Math.PI * (now - from)) / ms) ** 2);
+  for (const end = now + 800; now < end;) show(4);
+  const turn = from + ms / 2;
+  return { early: early && early - turn, judged: judged - turn };
+}
+test("knows a half squat as you turn around, before you've stood up", () => {
+  for (const fps of [15, 30]) for (const ms of [1000, 1500, 2500]) for (const deg of [45, 50, 55]) {
+    const { early, judged } = timing(deg, { ms, fps }), name = `${deg}°, ${ms} ms, ${fps} fps: ${Math.round(early)} against ${Math.round(judged)} ms`;
+    assert.ok(early > 0 && early < ms * 0.3 && early < judged, name);
+  }
+});
+test("never calls a deep squat short", () => {
+  for (const fps of [15, 30, 60]) for (const ms of [900, 1500, 4000]) assert.equal(timing(95, { ms, fps, shake: 0.004 }).early, 0, `${ms} ms, ${fps} fps`);
+});
+
+test("a short gap mid-set loses nothing: no standing still again, no missing squats", () => {
+  const f = film([95, 95], {}, { rest: 200, ms: 1300 });
+  for (const gap of [600, 3000]) {
+    f.gone(gap);
+    for (let k = 0; k < 6; k++) {
+      for (let t = 0; t < 1300; t += 33) { f.show(4 + 91 * Math.sin((Math.PI * t) / 1300) ** 2); assert.ok(f.c.ready); }
+      for (let t = 0; t < 200; t += 33) f.show(4);
+    }
+  }
+  assert.deepEqual([f.c.counted, f.c.refused], [14, 0]);
+  f.gone(16_000);
+  assert.equal(f.c.ready, false); // long enough to be someone else
+});
+test("coming back halfway up isn't a squat, and one wild frame changes nothing", () => {
+  const f = film([]);
+  f.gone(700); for (let d = 90; d > 4; d -= 4) f.show(d); f.stand(600);
+  assert.equal(f.c.counted + f.c.refused, 0);
+  f.c.see(person(4, { side: 1.2 }), 1e6); // far to one side, and long after
+  assert.equal(f.c.counted + f.c.refused, 0);
+});
+test("says whether it can't see you, or just your feet", () => {
+  assert.equal(trouble(undefined), "nobody");
+  assert.equal(trouble(person(4, { phone: 1.6 })), "feet");
+  assert.equal(trouble(person(4)), null);
+});
+test("camera shake too quick to be a squat gets no shout and no refusal", () => {
+  for (const fps of [15, 30, 60]) for (const ms of [100, 150, 200]) for (const deg of [60, 75]) {
+    const f = film([]); let shouts = 0;
+    for (let k = 0; k < 5; k++) {
+      for (let t = 0; t < ms; t += 1000 / fps) { f.show(4 + (deg - 4) * Math.sin((Math.PI * t) / ms) ** 2); if (f.c.short) shouts++; }
+      for (let t = 0; t < 600; t += 1000 / fps) { f.show(4); if (f.c.short) shouts++; }
+    }
+    assert.deepEqual([shouts, f.c.refused], [0, 0], `${ms} ms, ${deg}°, ${fps} fps`);
+  }
+});
+test("a quick but real half squat is still called in time", () => {
+  for (const fps of [15, 30, 60]) for (const ms of [800, 1000]) {
+    const { early, judged } = timing(55, { ms, fps });
+    assert.ok(early > 0 && early < judged, `${ms} ms, ${fps} fps: ${early} against ${judged}`);
+  }
+});
+// Good squats on a device that freezes for `hang` ms, starting at each point of the squat in turn.
+function frozen(hang, deg = 95, ms = 1300) {
+  const out = { counted: 0, refused: 0, shouts: 0, squats: 0 };
+  for (let at = 0; at < ms; at += 50) {
+    const c = squatCounter(), rnd = noise(5); let called = false;
+    for (let t = -1500; t < ms + 1200; t += 33) {
+      if (t > at && t < at + hang) continue; // these frames never arrive
+      c.see(person(t < 0 || t > ms ? 4 : 4 + (deg - 4) * Math.sin((Math.PI * t) / ms) ** 2, { rnd, shake: 0.003 }), t + 1500);
+      if (c.short) called = true;
+    }
+    out.counted += c.counted; out.refused += c.refused; out.shouts += +called; out.squats++;
+  }
+  return out;
+}
+test("when the device freezes, a good squat is never refused or shouted at", () => {
+  for (const hang of [250, 400, 700, 1200]) for (const deg of [80, 95]) {
+    const r = frozen(hang, deg, 900);
+    assert.deepEqual([r.refused, r.shouts], [0, 0], `${hang} ms freeze: ${JSON.stringify(r)}`);
+  }
+});
