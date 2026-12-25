@@ -17,12 +17,13 @@ function person(thigh, { turn = 0, phone = 0.5, away = 2.8, shake = 0, side = 0,
   return body;
 }
 // Bends to `deg` (90 is thighs level) and back, once per item.
-function film(squats, view = {}, { fps = 30, ms = 2200, before = 1200 } = {}) {
+function film(squats, view = {}, { fps = 30, ms = 2200, before = 1200, rest = 500, top = 4 } = {}) {
   const c = squatCounter(), reps = [], rnd = noise(42); let now = 0;
   const show = (deg) => { const r = c.see(person(deg, { ...view, rnd }), now); if (r) reps.push(r.kind); now += 1000 / fps; };
   const stand = (t) => { for (const end = now + t; now < end;) show(4); };
   stand(before);
-  for (const deg of squats) { for (const from = now; now < from + ms;) show(4 + (deg - 4) * Math.sin((Math.PI * (now - from)) / ms) ** 2); stand(500); }
+  for (const deg of squats) { for (const from = now; now < from + ms;) show(top + (deg - top) * Math.sin((Math.PI * (now - from)) / ms) ** 2); stand(rest); }
+  stand(500);
   const gone = (t) => { for (const end = now + t; now < end; now += 1000 / fps) c.see(undefined, now); };
   return { reps, c, show, stand, gone };
 }
@@ -39,6 +40,26 @@ test("same answers near and far, on slow and fast phones, with shaky points", ()
 });
 test("counts quick and slow squats", () => {
   for (const ms of [1100, 6000]) assert.deepEqual(film([95], {}, { ms }).reps, ["counted"], `${ms} ms`);
+});
+test("counts very quick squats, even back to back and without standing up straight", () => {
+  for (const fps of [15, 30, 60]) for (const turn of [0, 90]) {
+    assert.deepEqual(film([95, 95, 95], { turn }, { ms: 500, fps }).reps, Array(3).fill("counted"), `with rests, ${turn}°, ${fps} fps`);
+    assert.deepEqual(film([95, 95, 95, 95], { turn }, { ms: 600, rest: 0, fps }).reps, Array(4).fill("counted"), `no rests, ${turn}°, ${fps} fps`);
+    assert.deepEqual(film([95, 95, 95], { turn }, { ms: 700, rest: 0, top: 32, fps }).reps, Array(3).fill("counted"), `knees never straight, ${turn}°, ${fps} fps`);
+  }
+});
+test("shaky points don't split one squat into two", () => {
+  for (const ms of [700, 2200, 6000]) assert.deepEqual(film([95, 95], { shake: 0.006 }, { ms }).reps, ["counted", "counted"], `${ms} ms`);
+});
+test("says when to go lower and when to come up", () => {
+  const f = film([]); f.stand(300);
+  assert.equal(f.c.cue, "down");
+  for (let d = 4; d < 60; d += 4) f.show(d);
+  assert.equal(f.c.cue, "down"); assert.ok(f.c.progress > 0.3 && f.c.progress < 1);
+  for (let d = 60; d < 96; d += 4) f.show(d);
+  assert.equal(f.c.cue, "up"); assert.equal(f.c.progress, 1);
+  f.stand(500);
+  assert.equal(f.c.cue, "down"); assert.ok(f.c.progress < 0.1);
 });
 test("ignores standing still, small dips and glitches", () => {
   assert.deepEqual(film([], { shake: 0.006 }, { before: 20_000 }).reps, []);

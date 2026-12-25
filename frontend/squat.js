@@ -9,7 +9,8 @@ export const LIMITS = {
   half: 0.8, // got at least this low, but not deep: refused. Higher than this is just fidgeting
   down: 0.85, // a squat has begun
   up: 0.9, // standing again
-  fastest: 500, // ms, quicker than this is a camera glitch or a drop, not a squat
+  again: 0.65, // risen this far, going back down starts the next squat, for people who never quite straighten up
+  fastest: 200, // ms, quicker than this is a camera glitch, not a squat
   slowest: 15_000,
   lost: 500, // ms out of view before the current squat is thrown away
 };
@@ -39,7 +40,8 @@ export function squatCounter(limits = LIMITS) {
   let standing = 0, smooth = 0, x = 0, last = -1, seenAt = -1;
   /** @type {number[]} */ let settling = [];
   let settleFrom = 0;
-  /** @type {{ from: number, lowest: number } | null} */ let squat = null;
+  /** Movements too quick to judge, kept for tuning. @type {{ depth: number, ms: number }[]} */ const skipped = [];
+  /** @type {{ from: number, lowest: number, highest: number } | null} */ let squat = null;
 
   const forget = () => { squat = null; standing = 0; settling = []; };
 
@@ -49,7 +51,7 @@ export function squatCounter(limits = LIMITS) {
     if (!m) { if (seenAt >= 0 && now - seenAt > limits.lost) { forget(); seenAt = -1; } return null; }
     // Someone else, or back after a gap: learn how they stand before judging them.
     if (seenAt < 0 || now - seenAt > limits.lost || Math.abs(m.x - x) > 0.25) { forget(); smooth = m.rise; }
-    else smooth += (m.rise - smooth) * (1 - Math.exp(-(now - last) / 60));
+    else smooth += (m.rise - smooth) * (1 - Math.exp(-(now - last) / 35));
     x = m.x; last = seenAt = now;
 
     if (!standing) {
@@ -62,21 +64,41 @@ export function squatCounter(limits = LIMITS) {
 
     depth = smooth / standing;
     if (!squat) {
-      if (depth < limits.down) squat = { from: now, lowest: depth };
+      if (depth < limits.down) squat = { from: now, lowest: depth, highest: depth };
       else standing += (smooth - standing) * 0.01; // follow slow drifts, like stepping closer
       return null;
     }
-    squat.lowest = Math.min(squat.lowest, depth);
+    if (depth < squat.lowest) squat.lowest = squat.highest = depth;
+    squat.highest = Math.max(squat.highest, depth);
     if (now - squat.from > limits.slowest) { forget(); return null; } // sat down, probably
-    if (depth < limits.up) return null;
+    if (depth >= limits.up) { const done = squat; squat = null; return judge(done, now); }
+    if (squat.highest > limits.again && squat.highest - squat.lowest > 0.3 && squat.highest - depth > 0.12) {
+      const done = squat;
+      squat = { from: now, lowest: depth, highest: depth };
+      return judge(done, now);
+    }
+    return null;
+  };
 
-    const { from, lowest } = squat, ms = now - from;
-    squat = null;
-    if (ms < limits.fastest || lowest > limits.half) return null;
+  /** @param {{ from: number, lowest: number }} done @param {number} now @returns {Rep | null} */
+  const judge = ({ from, lowest }, now) => {
+    const ms = now - from;
+    if (lowest > limits.half) return null;
+    if (ms < limits.fastest) { skipped.push({ depth: lowest, ms }); return null; }
     const kind = lowest <= limits.deep ? "counted" : "refused";
     kind === "counted" ? counted++ : refused++;
     return { kind, depth: lowest, ms };
   };
 
-  return { see, get counted() { return counted; }, get refused() { return refused; }, get ready() { return standing > 0; }, get depth() { return depth; } };
+  return {
+    see,
+    skipped,
+    get counted() { return counted; },
+    get refused() { return refused; },
+    get ready() { return standing > 0; },
+    /** How far down, from 0 standing to 1 low enough. */
+    get progress() { return standing ? Math.min(1, Math.max(0, (1 - depth) / (1 - limits.deep))) : 0; },
+    /** What to do now. "up" only once this squat is low enough to count. */
+    get cue() { return squat && squat.lowest <= limits.deep ? "up" : "down"; },
+  };
 }
