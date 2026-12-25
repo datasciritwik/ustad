@@ -37,7 +37,7 @@ export const NOTES = {
 };
 
 /** Counts minutes of talk across all visitors, so one busy day can't spend all the credit. It keeps a number, nothing about anyone. */
-export const LIVE_MINUTES = 30; // live call minutes a day, across everyone
+export const LIVE_MINUTES = 60; // live call minutes a day, across everyone
 type Store = { storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void> } };
 export class Meter {
   state: Store;

@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ustad</title>
 <script>if (location.protocol === "http:" && location.hostname !== "localhost") location.protocol = "https:"; // phones only allow the camera on https</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; height: 100svh; background: #f22f1d; color: #0d0c0c; font: 600 18px/1.3 system-ui, sans-serif; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
@@ -43,8 +44,8 @@
 </style>
 <header><div id="count" aria-label="Good squats">0</div><p id="say" role="status">Put the phone at knee height. Step back until it sees your feet.</p></header>
 <div class="view" id="view"><video muted playsinline></video><div id="guide" aria-hidden="true" hidden><div id="fill"></div><div id="line"></div></div><p id="cue" hidden></p><p id="ear" hidden></p><div id="chat" aria-live="polite" hidden></div></div>
-<footer><select id="lang" aria-label="Language he shouts in"></select><button id="fine" hidden>I feel fine now</button><button id="go" disabled>Loading…</button></footer>
-<p class="small">Test version. Your video never leaves this device. While he listens, your voice goes to Sarvam. We save nothing. <a href="https://github.com/datasciritwik/ustad">Code</a> <button id="copy" hidden>Copy results</button></p>
+<footer><select id="lang" aria-label="Language he shouts in"></select><button id="fine" hidden>I feel fine now</button><button id="go">Start</button></footer>
+<p class="small">Test version. Your video never leaves this device. <span id="voice" hidden>While he listens, your voice goes to Sarvam.</span> We save nothing. <a href="https://github.com/datasciritwik/ustad">Code</a> <button id="copy" hidden>Copy results</button></p>
 <script type="module">
   import { call, onset } from "./live.js";
   import { watchBody } from "./pose.js";
@@ -60,6 +61,8 @@
 
   for (const [code, { name }] of Object.entries(LANGUAGES)) choice.add(new Option(name, code));
   choice.value = pick([query.get("lang"), ...navigator.languages]);
+  // Talking can be switched off on the server. Then he only counts and shouts, and we never ask for the microphone.
+  const canTalk = fetch("/api/ready").then((r) => r.json()).then(({ talk }) => { $("#voice").hidden = !talk; return talk; }).catch(() => false);
   const words = () => LANGUAGES[choice.value];
   const load = (name) => fetch(`/voice/${choice.value}/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => sound.decodeAudioData(b)).then((b) => (voices[name] = b)).catch(() => {});
 
@@ -146,7 +149,7 @@
         if (m.kind && !talkOnly && !resting) { resting = choice.hidden = true; note(`paused, he thought you were hurt. Heard: ${lastHeard}`); $("#guide").hidden = true; $("#cue").hidden = false; $("#cue").textContent = "Rest"; $("#view").classList.remove("low"); $("#fine").hidden = false; }
       } else if (m.type === "stop") { if (m.turn === turn && him) { him.textContent += " —"; him = you = null; } }
       else if (m.type === "over") {
-        note(`call ended: ${m.reason || (m.again ? "15 minutes" : "you tapped Stop")}`); line = null; back = m.again && performance.now() - connectedAt > 10_000; // not in a loop, each try costs a minute
+        note(`call ended: ${m.reason || (m.again ? "dropped" : "you tapped Stop")}`); line = null; back = m.again && performance.now() - connectedAt > 10_000; // not in a loop, each try costs a minute
         $("#ear").hidden = true;
         if (on && talkOnly) stop(m.reason); else if (on && m.reason && !m.again) say(`${m.reason} Squats still count.`);
       }
@@ -176,9 +179,10 @@
     if (on) return stop();
     $("#go").disabled = true; $("#go").textContent = "Starting…"; chat.textContent = "";
     sound = new AudioContext(); // inside the tap, or iPhones stay silent
-    if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
     sound.resume();
-    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video = !talkOnly && { facingMode: "user", width: 640, height: 480 };
+    const talk = await canTalk;
+    if (navigator.audioSession) navigator.audioSession.type = talk ? "play-and-record" : "playback";
+    const audio = talk && { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video = !talkOnly && { facingMode: "user", width: 640, height: 480 };
     try {
       media = await navigator.mediaDevices.getUserMedia({ audio, video }).catch((e) => { if (talkOnly) throw e; return navigator.mediaDevices.getUserMedia({ video }); }); // no mic: he can still count
       for (const name in voices) delete voices[name];
@@ -202,7 +206,14 @@
     document.body.classList.add("call");
     $("#count").hidden = $("video").hidden = true; chat.hidden = false;
     say("Tap Start, then just talk."); open();
-  } else watchBody($("video"), onBody, (t) => on && note(t)).then(open, () => say("The camera part didn't load. Reload the page."));
+  } else {
+    open(); // don't wait: allow the camera and place the phone while it loads
+    const loading = (text) => { if (on && !resting) { $("#cue").hidden = false; $("#cue").textContent = text; $("#cue").style.fontSize = "clamp(28px, 8vw, 56px)"; } };
+    const get = () => watchBody($("video"), onBody, (t) => on && note(t), (p) => loading(`Loading ${Math.round(p * 100)}%`)).then(() => on && note("vision ready"), () => {
+      loading("No internet?"); setTimeout(get, 3000);
+    });
+    get();
+  }
 
   $("#copy").onclick = async () => {
     await navigator.clipboard.writeText([`Live. Counted ${counter.counted}, refused ${counter.refused}, ${choice.value}`, ...log, ...counter.skipped.map((s) => `skipped, depth ${s.depth.toFixed(2)}, ${(s.ms / 1000).toFixed(2)} s`), navigator.userAgent].join("\n"));

@@ -141,7 +141,7 @@ test("a shout from the phone cuts him, and only what he'd said is kept", async (
   assert.match(f.call.history[0].said, /^ठीक.*—$/);
 });
 
-test("hangs up when you go quiet, and after fifteen minutes", async () => {
+test("hangs up when you go quiet, and after three minutes", async () => {
   const quiet = fake();
   await quiet.call.start();
   await quiet.later(39_000);

@@ -3,7 +3,7 @@ import { statSync } from "node:fs";
 import { test } from "node:test";
 import { handle } from "./index.ts";
 import { LANGUAGES, SPOKEN, pick } from "../frontend/lines.js";
-import { speak } from "./sarvam.ts";
+import { hear, speak } from "./sarvam.ts";
 import { HELP, LIVE_MINUTES, Meter, URGENT } from "./talk.ts";
 
 const KEY = "test-key";
@@ -32,36 +32,26 @@ test("picks a language from the link or the browser, or Hindi", () => {
   assert.equal(pick(["constructor", "en"]), "hi");
 });
 
-test("refuses other paths and methods, and listens only when it has a key", async () => {
-  assert.equal((await handle(new Request("http://localhost/api/other"), {}, never)).status, 404);
-  assert.equal((await handle(new Request("http://localhost/api/hear"), {}, never)).status, 405);
-  assert.equal((await send(never, { env: { SARVAM_API_KEY: "" } })).status, 503);
+test("the live call is the only thing here that can spend credit", async () => {
+  for (const path of ["/api/other", "/api/hear", "/api/talk", "/api/live"]) for (const method of ["GET", "POST"]) {
+    const res = await handle(new Request(`http://localhost${path}`, { method, headers: { Origin: "http://localhost" } }), { SARVAM_API_KEY: KEY }, never);
+    assert.equal(res.status, path === "/api/live" ? 426 : 404, `${method} ${path}`);
+  }
 });
 
-test("hides the reason when Saaras fails", async () => {
-  const res = await send(async () => new Response(`rejected ${KEY}`, { status: 403 }));
-  assert.equal(res.status, 502);
-  assert.ok(!(await res.text()).includes(KEY));
-});
-
-const send = (get: typeof fetch, { body = "clip", type = "audio/webm;codecs=opus", origin = "http://localhost", env = {} as object } = {}) =>
-  handle(new Request("http://localhost/api/hear", { method: "POST", body, headers: { "Content-Type": type, Origin: origin } }), { SARVAM_API_KEY: KEY, ...env }, get);
-
-test("refuses clips from elsewhere, wrong types, empty, too long or too many, without calling Sarvam", async () => {
-  assert.equal((await send(never, { origin: "https://other.example" })).status, 403);
-  assert.equal((await send(never, { type: "text/plain" })).status, 415);
-  assert.equal((await send(never, { body: "" })).status, 400);
-  assert.equal((await send(never, { body: "x".repeat(400_001) })).status, 413);
-  assert.equal((await send(never, { env: { HEAR_LIMIT: { limit: async () => ({ success: false }) } } })).status, 429);
+test("without a key there's no talking, and it doesn't say why", async () => {
+  const ready = async (env: object) => (await handle(new Request("http://localhost/api/ready"), env, never)).json();
+  const METER = { idFromName: () => 1, get: () => ({ fetch: async () => new Response() }) };
+  assert.deepEqual(await ready({ METER }), { talk: false });
+  assert.deepEqual(await ready({ SARVAM_API_KEY: KEY }), { talk: false });
+  assert.deepEqual(await ready({ SARVAM_API_KEY: KEY, METER }), { talk: true });
 });
 
 test("sends a clip to Saaras and returns only the words", async () => {
   const calls: RequestInit[] = [];
-  const res = await send(async (_url, init) => (calls.push(init!), Response.json({ transcript: "gaana badlo", request_id: "x" })));
-  assert.deepEqual(await res.json(), { heard: "gaana badlo" });
-  const form = calls[0].body as FormData;
-  assert.equal(form.get("model"), "saaras:v4");
-  assert.equal(await (form.get("file") as Blob).text(), "clip");
+  const words = await hear(new Blob(["clip"]), KEY, async (_url, init) => (calls.push(init!), Response.json({ transcript: "gaana badlo", request_id: "x" })));
+  assert.equal(words, "gaana badlo");
+  assert.equal((calls[0].body as FormData).get("model"), "saaras:v4");
 });
 
 

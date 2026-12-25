@@ -10,7 +10,7 @@ const HOLD = 300; // ms more before he opens his mouth, in case you only paused
 const LOUD = 0.03; // mic loudness (RMS, 0 to 1) that sounds like you've started again
 const RATE = 24000; // his voice, samples a second
 const MS_PER_CHAR = 65; // roughly how long one written letter takes him to say
-export const MAX_MS = 15 * 60_000, IDLE_MS = 40_000, SEEN_IDLE_MS = 90_000, KEEP = 8;
+export const MAX_MS = 3 * 60_000, IDLE_MS = 40_000, SEEN_IDLE_MS = 90_000, KEEP = 8;
 
 // ---- Turn-taking: plain functions, no network. ----
 
@@ -466,7 +466,7 @@ export class Call {
   async tick() {
     if (this.over || !this.ready) return;
     const now = this.now(), t = this.turn;
-    if (now - this.began >= MAX_MS) return this.end("", true);
+    if (now - this.began >= MAX_MS) return this.end("That's all the talking for now.");
     if (t?.released) this.active = now;
     if (now - this.active >= (this.reps ? SEEN_IDLE_MS : IDLE_MS)) return this.end("You went quiet, so he hung up.", true);
     if (this.uttering && now - this.heardAt > 1500 && now - this.loudAt > 500) { this.uttering = false; this.duck(false); } // a cough: no words ever came
