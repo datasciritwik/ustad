@@ -1,45 +1,35 @@
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
 import { test } from "node:test";
 import { handle } from "./index.ts";
+import { LINES } from "./lines.ts";
+import { speak } from "./sarvam.ts";
 
 const KEY = "test-key";
-const ask = (path: string, get: typeof fetch, env = { SARVAM_API_KEY: KEY }, method = "GET") =>
-  handle(new Request(`http://localhost${path}`, { method }), env, get);
 const never: typeof fetch = async () => assert.fail("should not call Sarvam");
-const good = (calls: RequestInit[]): typeof fetch => async (_url, init) => {
-  calls.push(init!);
-  return Response.json({ audios: [btoa("sound")] });
-};
-
-test("refuses unknown lines without calling Sarvam", async () => {
-  for (const line of ["", "anything", "constructor", "__proto__"])
-    assert.equal((await ask(`/api/say?line=${line}`, never)).status, 404);
-});
-
-test("refuses other methods and paths without calling Sarvam", async () => {
-  assert.equal((await ask("/api/say?line=hello", never, undefined, "POST")).status, 405);
-  assert.equal((await ask("/other", never)).status, 404);
-});
-
-test("says so when there is no key", async () => {
-  assert.equal((await ask("/api/say?line=hello", never, { SARVAM_API_KEY: "" })).status, 503);
-});
-
-test("hides the reason when Sarvam fails, then recovers and pays only once", async () => {
-  const bad: typeof fetch = async () => new Response(`rejected ${KEY}`, { status: 403 });
-  const res = await ask("/api/say?line=hello", bad);
-  assert.equal(res.status, 502);
-  assert.ok(!(await res.text()).includes(KEY));
-
+test("asks Bulbul for his voice, and says when it fails", async () => {
   const calls: RequestInit[] = [];
-  for (let i = 0; i < 3; i++) {
-    const ok = await ask("/api/say?line=hello", good(calls));
-    assert.equal(ok.headers.get("Content-Type"), "audio/mpeg");
-    assert.equal(await ok.text(), "sound");
-  }
-  assert.equal(calls.length, 1);
+  const sound = await speak("उठो!", KEY, async (_url, init) => (calls.push(init!), Response.json({ audios: [btoa("sound")] })));
+  assert.equal(new TextDecoder().decode(sound), "sound");
   assert.equal(new Headers(calls[0].headers).get("api-subscription-key"), KEY);
   assert.equal(JSON.parse(calls[0].body as string).model, "bulbul:v4-flash");
+  await assert.rejects(speak("उठो!", KEY, async () => new Response("no", { status: 403 })), /403/);
+});
+
+test("every line has been recorded", () => {
+  for (const name of Object.keys(LINES)) assert.ok(statSync(new URL(`../frontend/voice/${name}.mp3`, import.meta.url)).size > 5000, name);
+});
+
+test("refuses other paths and methods, and listens only when it has a key", async () => {
+  assert.equal((await handle(new Request("http://localhost/api/other"), {}, never)).status, 404);
+  assert.equal((await handle(new Request("http://localhost/api/hear"), {}, never)).status, 405);
+  assert.equal((await send(never, { env: { SARVAM_API_KEY: "" } })).status, 503);
+});
+
+test("hides the reason when Saaras fails", async () => {
+  const res = await send(async () => new Response(`rejected ${KEY}`, { status: 403 }));
+  assert.equal(res.status, 502);
+  assert.ok(!(await res.text()).includes(KEY));
 });
 
 const send = (get: typeof fetch, { body = "clip", type = "audio/webm;codecs=opus", origin = "http://localhost", env = {} as object } = {}) =>

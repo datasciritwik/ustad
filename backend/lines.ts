@@ -1,7 +1,6 @@
-// Everything Ustad can say. The browser asks for a name, never sends its own text,
-// so nobody can spend our Sarvam credit on anything else.
+// Everything Ustad says, recorded in advance by voices.ts.
 export const LINES: Record<string, string> = {
-  hello: "आ गए? बढ़िया। चलो, बस एक push-up.",
   up: "उठो! बहाने बंद! चलो, बस एक push-up!",
+  idle: "क्या देख रहे हो? मैं नहीं करूँगा, तुम करोगे! नीचे जाओ!",
   half: "नहीं गिना! आधा था। फिर से।",
 };

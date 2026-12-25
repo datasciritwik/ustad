@@ -61,7 +61,7 @@
 
   // Voice: loaded before the start, so it is ready the moment it's needed.
   const sound = new AudioContext();
-  const shoutFile = fetch("/api/say?line=up").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no voice")))).then((b) => sound.decodeAudioData(b));
+  const shoutFile = fetch("/voice/up.mp3").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no voice")))).then((b) => sound.decodeAudioData(b));
   shoutFile.catch(() => {});
   const shout = async () => {
     const node = sound.createBufferSource();
