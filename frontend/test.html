@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ustad: phone test</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f0efed; color: #0d0c0c; font: 500 17px/1.4 system-ui, sans-serif; }
+  main { max-width: 480px; margin: auto; padding: 24px 20px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  h1 { font-size: 40px; line-height: 1; letter-spacing: -.03em; margin: 0; font-weight: 850; }
+  p { margin: 0; }
+  #now { background: #f22f1d; color: #0d0c0c; padding: 18px; border-radius: 14px; font-size: 22px; font-weight: 750; line-height: 1.25; min-height: 92px; }
+  .views { display: flex; gap: 12px; align-items: start; }
+  #song, #song iframe { width: 200px; height: 200px; flex: none; background: #0d0c0c; }
+  video { flex: 1; width: 0; min-width: 0; height: 200px; object-fit: cover; background: #0d0c0c; transform: scaleX(-1); }
+  button { font: inherit; font-weight: 700; min-height: 54px; border: 0; border-radius: 12px; padding: 0 18px; background: #0d0c0c; color: #fff; }
+  button:disabled { opacity: .5; }
+  button:focus-visible { outline: 3px solid #1b1a4d; outline-offset: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid #cfcdc9; }
+  li b { text-align: right; overflow-wrap: anywhere; }
+  .bad { color: #b3200f; }
+  small { color: #55524e; }
+</style>
+<main>
+  <h1>Phone test</h1>
+  <p id="now" role="status">Stand the phone up, step back so it sees all of you, then start.</p>
+  <button id="go" disabled>Loading…</button>
+  <div class="views"><div id="song"></div><video muted playsinline></video></div>
+  <ul id="list"></ul>
+  <button id="copy" hidden>Copy the results</button>
+  <small>Your video stays on this phone. Two short voice clips go to Sarvam to be turned into words. We don't keep them.</small>
+</main>
+<script type="module">
+  const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
+  const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+  const SONG = "sWTLNHPrRrk";
+  const $ = (q) => document.querySelector(q);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const results = [];
+  const now = (text) => ($("#now").textContent = text);
+  const note = (name, value, ok = true) => {
+    results.push(`${ok ? "OK " : "BAD"} ${name}: ${value}`);
+    const li = document.createElement("li"), b = document.createElement("b");
+    b.textContent = value; b.className = ok ? "" : "bad";
+    li.append(name, b); $("#list").append(li);
+  };
+
+  // Music: YouTube's own player, always visible.
+  let song, songError = 0;
+  const songReady = new Promise((done) => {
+    window.onYouTubeIframeAPIReady = () => {
+      song = new YT.Player("song", { width: 200, height: 200, videoId: SONG, playerVars: { playsinline: 1, controls: 0, rel: 0 }, events: { onReady: done, onError: (e) => (songError = e.data) } });
+    };
+  });
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api"; document.head.append(tag);
+  const PLAYING = 1;
+  const until = async (test, ms) => { for (const end = Date.now() + ms; Date.now() < end; await wait(50)) if (test()) return true; return test(); };
+  const songIs = (on, ms = 6000) => until(() => (song.getPlayerState() === PLAYING) === on, ms);
+
+  // Voice: loaded before the start, so it is ready the moment it's needed.
+  const sound = new AudioContext();
+  const shoutFile = fetch("/api/say?line=up").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no voice")))).then((b) => sound.decodeAudioData(b));
+  shoutFile.catch(() => {});
+  const shout = async () => {
+    const node = sound.createBufferSource();
+    node.buffer = await shoutFile; node.connect(sound.destination);
+    const ended = new Promise((r) => (node.onended = r));
+    node.start(); await Promise.race([ended, wait(8000)]);
+  };
+
+  // Body: counts how often the phone manages to look, and how often it sees someone.
+  let looks = 0, seen = 0;
+  const watch = async (video) => {
+    const { FilesetResolver, PoseLandmarker } = await import(`${CDN}/vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+    const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 1 });
+    const pose = await make("GPU").catch(() => make("CPU"));
+    let last = -1;
+    const look = () => {
+      if (video.currentTime !== last && video.videoWidth) {
+        last = video.currentTime; looks++;
+        if (pose.detectForVideo(video, performance.now()).landmarks.length) seen++;
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  };
+  const speed = async (name) => {
+    const from = looks, start = performance.now(); await wait(3000);
+    const fps = Math.round((looks - from) / ((performance.now() - start) / 1000));
+    note(name, `${fps} looks a second`, fps >= 15);
+  };
+
+  const listen = async (mic) => {
+    const type = ["audio/webm", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+    if (!type) throw new Error("can't record");
+    const rec = new MediaRecorder(new MediaStream(mic.getAudioTracks()), { mimeType: type, audioBitsPerSecond: 32000 }), parts = [];
+    rec.ondataavailable = (e) => parts.push(e.data);
+    const ended = new Promise((r) => (rec.onstop = r));
+    rec.start(); await wait(3500); rec.stop(); await ended;
+    now("Thinking…");
+    const start = performance.now();
+    const res = await fetch("/api/hear", { method: "POST", body: new Blob(parts, { type }) }), json = await res.json();
+    if (!res.ok) throw new Error(json.error);
+    return { heard: json.heard, took: ((performance.now() - start) / 1000).toFixed(1) };
+  };
+  const ask = async (name, mic, prompt) => {
+    now(prompt);
+    try { const { heard, took } = await listen(mic); note(name, heard ? `“${heard}” in ${took} s` : "Nothing", !!heard); }
+    catch (e) { note(name, e.message, false); }
+  };
+
+  const run = async () => {
+    // These two must happen inside the tap, or iPhones refuse to make sound.
+    sound.resume(); song.playVideo();
+    let mic;
+    now("Allow the camera and microphone.");
+    try { mic = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 640, height: 480 }, audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { note("Camera and microphone", e.name, false); song.pauseVideo(); return now("I need the camera and microphone. Allow them, then reload."); }
+    note("Camera and microphone", "On");
+    const video = $("video"); video.srcObject = mic; await video.play();
+
+    now("Loading the body model…");
+    try { await watch(video); if (!(await until(() => looks > 5, 20000))) throw new Error("too slow"); }
+    catch (e) { note("Body model", e.message, false); }
+
+    if (!(await songIs(true, 2000))) {
+      now("The song didn't start by itself. Tap the album art.");
+      note("Song starts by itself", songError ? `Error ${songError}` : "Needed a tap", false);
+      await songIs(true, 15000);
+    } else note("Song starts by itself", "Yes");
+
+    now("Move around for a moment.");
+    seen = looks = 0;
+    await speed("Camera with the song on");
+    note("Sees your body", `${looks ? Math.round((seen / looks) * 100) : 0}% of the time`, seen / looks > 0.8);
+
+    now("Here he comes…");
+    song.pauseVideo();
+    note("Song stops for him", (await songIs(false, 2000)) ? "Yes" : "No", song.getPlayerState() !== PLAYING);
+    try { await shout(); note("His shout played", "Yes"); } catch (e) { note("His shout played", e.message, false); }
+    song.playVideo();
+    const back = await songIs(true); note("Song carries on", back ? "Yes" : "No", back);
+
+    await ask("Hears you over the song", mic, "Song still on. Say: “Suno Ustad, gaana badlo.”");
+    song.pauseVideo(); await songIs(false, 2000);
+    await ask("Hears you with the song off", mic, "Now without the song. Say it again: “Suno Ustad, gaana badlo.”");
+    song.playVideo(); await songIs(true);
+    now("Last check. Keep moving.");
+    await speed("Camera at the end");
+
+    song.pauseVideo(); mic.getTracks().forEach((t) => t.stop());
+    results.push(navigator.userAgent);
+    now("Done. Was he loud enough? Copy the results and send them.");
+    $("#copy").hidden = false;
+  };
+
+  $("#go").onclick = () => { $("#go").disabled = true; $("#go").textContent = "Testing…"; run().catch((e) => { note("Stopped", e.message, false); $("#copy").hidden = false; now("Something broke. Copy the results and send them."); }).finally(() => { $("#go").hidden = true; }); };
+  $("#copy").onclick = async () => { await navigator.clipboard.writeText(results.join("\n")); $("#copy").textContent = "Copied"; };
+  await Promise.race([songReady, wait(15000)]);
+  if (song?.playVideo) { $("#go").disabled = false; $("#go").textContent = "Start the test"; }
+  else now("YouTube didn't load. Check the internet and reload.");
+</script>
+</html>

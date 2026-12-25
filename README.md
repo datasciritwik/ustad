@@ -8,7 +8,7 @@ Ustad is a strict, funny trainer who watches through your camera, counts your re
 
 Built for the Sarvam Year-End Hackathon, 25 to 30 December 2026.
 
-**Status:** day 1. He can speak two lines, using Sarvam's Bulbul v4 Flash. The camera comes next.
+**Status:** day 1. He speaks with Sarvam's Bulbul v4 Flash and hears you with Saaras v4. `/test.html` checks that the camera, a song, his voice and the microphone work together on a phone. Counting reps comes next.
 
 **Planned:** Sarvam for listening, thinking and speaking. Pose detection on your device, so your video never leaves it.
 
@@ -24,4 +24,4 @@ npm run dev
 
 Open http://localhost:8130. Run the tests with `npm test`; they don't use your key.
 
-The key stays on the server. The page can only ask for lines by name, so it can't spend your credit on other text.
+The key stays on the server. The page can only ask for lines by name, so it can't spend your credit on other text. Voice clips are short, limited to 20 a minute, and never stored.

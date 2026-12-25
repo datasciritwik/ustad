@@ -41,3 +41,23 @@ test("hides the reason when Sarvam fails, then recovers and pays only once", asy
   assert.equal(new Headers(calls[0].headers).get("api-subscription-key"), KEY);
   assert.equal(JSON.parse(calls[0].body as string).model, "bulbul:v4-flash");
 });
+
+const send = (get: typeof fetch, { body = "clip", type = "audio/webm;codecs=opus", origin = "http://localhost", env = {} as object } = {}) =>
+  handle(new Request("http://localhost/api/hear", { method: "POST", body, headers: { "Content-Type": type, Origin: origin } }), { SARVAM_API_KEY: KEY, ...env }, get);
+
+test("refuses clips from elsewhere, wrong types, empty, too long or too many, without calling Sarvam", async () => {
+  assert.equal((await send(never, { origin: "https://other.example" })).status, 403);
+  assert.equal((await send(never, { type: "text/plain" })).status, 415);
+  assert.equal((await send(never, { body: "" })).status, 400);
+  assert.equal((await send(never, { body: "x".repeat(400_001) })).status, 413);
+  assert.equal((await send(never, { env: { HEAR_LIMIT: { limit: async () => ({ success: false }) } } })).status, 429);
+});
+
+test("sends a clip to Saaras and returns only the words", async () => {
+  const calls: RequestInit[] = [];
+  const res = await send(async (_url, init) => (calls.push(init!), Response.json({ transcript: "gaana badlo", request_id: "x" })));
+  assert.deepEqual(await res.json(), { heard: "gaana badlo" });
+  const form = calls[0].body as FormData;
+  assert.equal(form.get("model"), "saaras:v4");
+  assert.equal(await (form.get("file") as Blob).text(), "clip");
+});
