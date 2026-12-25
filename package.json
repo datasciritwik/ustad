@@ -6,7 +6,8 @@
     "dev": "wrangler dev --port 8130",
     "test": "node --test backend/*.test.ts frontend/*.test.js",
     "check": "tsc",
-    "voices": "node --env-file=.env backend/voices.ts"
+    "voices": "node --env-file=.env backend/voices.ts",
+    "hear": "node --env-file=.env backend/hear.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

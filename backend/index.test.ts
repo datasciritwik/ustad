@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { statSync } from "node:fs";
 import { test } from "node:test";
 import { handle } from "./index.ts";
-import { LINES } from "./lines.ts";
+import { LANGUAGES, SPOKEN, pick } from "../frontend/lines.js";
 import { speak } from "./sarvam.ts";
 
 const KEY = "test-key";
@@ -16,8 +16,19 @@ test("asks Bulbul for his voice, and says when it fails", async () => {
   await assert.rejects(speak("उठो!", KEY, async () => new Response("no", { status: 403 })), /403/);
 });
 
-test("every line has been recorded", () => {
-  for (const name of Object.keys(LINES)) assert.ok(statSync(new URL(`../frontend/voice/${name}.mp3`, import.meta.url)).size > 5000, name);
+test("ten languages, with every line written and recorded", () => {
+  assert.equal(Object.keys(LANGUAGES).length, 10);
+  for (const [code, lines] of Object.entries(LANGUAGES)) {
+    for (const key of ["name", "half", "idle", "down", "more", "up"] as const) assert.ok(lines[key], `${code} ${key}`);
+    for (const name of SPOKEN) assert.ok(statSync(new URL(`../frontend/voice/${code}/${name}.mp3`, import.meta.url)).size > 5000, `${code} ${name}`);
+  }
+});
+
+test("picks a language from the link or the browser, or Hindi", () => {
+  assert.equal(pick(["ta", "en-IN"]), "ta");
+  assert.equal(pick([null, "en-IN", "mr-IN"]), "mr");
+  assert.equal(pick(["or-IN"]), "od");
+  assert.equal(pick(["constructor", "en"]), "hi");
 });
 
 test("refuses other paths and methods, and listens only when it has a key", async () => {
