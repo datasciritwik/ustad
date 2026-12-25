@@ -1,0 +1,4 @@
+# no-transform stops Cloudflare adding its visitor counter to the page. We promise to save nothing.
+/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Referrer-Policy: no-referrer
