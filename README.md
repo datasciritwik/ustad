@@ -10,7 +10,7 @@ This is an early test version. Turn the sound on, put your phone at knee height 
 2. Do a half one. He won't count it.
 3. Do nothing. He'll have something to say about that too.
 
-The newest version, where you can talk to him, isn't on the site yet. [Run it yourself](#run-it-yourself) to try it.
+Talking to him isn't switched on there yet. [Run it yourself](#run-it-yourself) to try it.
 
 Something broke, or he counted wrong? Tap **Copy results** and [open an issue](https://github.com/datasciritwik/ustad/issues).
 
@@ -32,7 +32,7 @@ When you run it yourself, you can also talk to him:
 - **He knows when you aren't talking to him,** and checks on you if you go quiet
 - **If something hurts, he drops the act** and tells you to stop. For clear emergencies he says to call 112. He isn't a doctor, and he can miss things
 
-Next: the live conversation on the site, music that waits when he speaks, and more exercises.
+Next: switching on the conversation on the site, music that waits when he speaks, and more exercises.
 
 ## Run it yourself
 
@@ -51,7 +51,7 @@ To talk to him, or to record new lines, copy `.env.example` to `.env` and add a 
 
 ## How the conversation works
 
-[`backend/live.ts`](backend/live.ts) joins three Sarvam services over one connection from your browser: Saaras v4 hears you as you speak, Gemma 4 on Token Factory writes the reply, and Bulbul v4 Flash says it. `?mind=105b` tries Sarvam 105B instead. Talking stops at 30 minutes a day across everyone, so nobody can use up the credit.
+[`backend/live.ts`](backend/live.ts) joins three Sarvam services over one connection from your browser: Saaras v4 hears you as you speak, Gemma 4 on Token Factory writes the reply, and Bulbul v4 Flash says it. `?mind=105b` tries Sarvam 105B instead. Talking stops at 3 minutes a session and 60 minutes a day across everyone, so nobody can use up the credit.
 
 `/?talk` is only the conversation, with no camera.
 
