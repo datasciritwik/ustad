@@ -32,17 +32,18 @@ export function measure(body) {
   if (!body) return null;
   let sum = 0, weight = 0, x = 0, straightest = -Infinity;
   /** @type {({ rise: number, foot: number, shin: number } | null)[]} */ const legs = [null, null];
+  const why = ["missing", "missing"]; // for tuning
   for (const [i, [h, k, a]] of SIDES.entries()) {
     const [hip, knee, ankle] = [body[h], body[k], body[a]];
     if (!hip || !knee || !ankle) continue;
     const seen = Math.min(...[hip, knee, ankle].map((p) => p.visibility ?? 1)), shin = ankle.y - knee.y;
-    if (seen < 0.5 || shin < 0.04) continue;
-    if (Math.max(hip.y, knee.y, ankle.y) > 1.02 || Math.min(hip.y, knee.y, ankle.y) < -0.02) continue; // a guess, outside the picture
+    if (seen < 0.5 || shin < 0.04) { why[i] = seen < 0.5 ? `hidden ${seen.toFixed(2)}` : "folded"; continue; }
+    if (Math.max(hip.y, knee.y, ankle.y) > 1.02 || Math.min(hip.y, knee.y, ankle.y) < -0.02) { why[i] = "off the edge"; continue; } // a guess, outside the picture
     const rise = (knee.y - hip.y) / shin;
     straightest = Math.max(straightest, rise); legs[i] = { rise, foot: ankle.y, shin };
     sum += seen * rise; x += seen * hip.x; weight += seen;
   }
-  return weight ? { rise: Math.max(sum / weight, straightest - LIMITS.uneven), x: x / weight, legs } : null;
+  return weight ? { rise: Math.max(sum / weight, straightest - LIMITS.uneven), x: x / weight, legs, why } : null;
 }
 
 /** Why measure() got nothing, so you know what to fix. @param {Point[] | undefined} body @returns {"nobody" | "feet" | null} */
@@ -103,7 +104,7 @@ export function squatCounter(limits = LIMITS) {
     }
     if (depth < squat.lowest) {
       squat.lowest = squat.highest = depth;
-      legs = m.legs.map((leg, i) => (leg ? `${(leg.rise / standing).toFixed(2)} foot ${raised[i].toFixed(2)}` : "unseen")).join(", ");
+      legs = m.legs.map((leg, i) => (leg ? `${(leg.rise / standing).toFixed(2)} foot ${raised[i].toFixed(2)}` : m.why[i])).join(", ");
     }
     squat.highest = Math.max(squat.highest, depth);
     if (now - squat.from > limits.slowest) { pause(); return null; } // sat down, probably
