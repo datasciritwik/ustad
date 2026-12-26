@@ -12,6 +12,8 @@ export const LIMITS = {
   again: 0.65, // risen this far, going back down starts the next squat, for people who never quite straighten up
   turned: 0.08, // risen this much from the lowest point: on the way up
   fastest: 200, // ms, quicker than this is a camera glitch, not a squat
+  uneven: 0.1, // legs may differ this much. Beyond it, the straighter leg decides: a lifted knee isn't a squat
+  foot: 0.3, // of a shin. A foot this far off the floor isn't squatting
   shake: 230, // ms into a squat before it can be called short
   blind: 180, // ms without a picture, because the device froze. We may have missed your lowest point
   halfFastest: 350, // ms, a half squat needs longer: shaky points look just like a quick one
@@ -28,16 +30,19 @@ const SIDES = [[23, 25, 27], [24, 26, 28]]; // hip, knee, ankle: left, then righ
 /** Hip height over shin height, from the legs we can actually see. @param {Point[] | undefined} body */
 export function measure(body) {
   if (!body) return null;
-  let sum = 0, weight = 0, x = 0;
-  for (const [h, k, a] of SIDES) {
+  let sum = 0, weight = 0, x = 0, straightest = -Infinity;
+  /** @type {({ rise: number, foot: number, shin: number } | null)[]} */ const legs = [null, null];
+  for (const [i, [h, k, a]] of SIDES.entries()) {
     const [hip, knee, ankle] = [body[h], body[k], body[a]];
     if (!hip || !knee || !ankle) continue;
     const seen = Math.min(...[hip, knee, ankle].map((p) => p.visibility ?? 1)), shin = ankle.y - knee.y;
     if (seen < 0.5 || shin < 0.04) continue;
     if (Math.max(hip.y, knee.y, ankle.y) > 1.02 || Math.min(hip.y, knee.y, ankle.y) < -0.02) continue; // a guess, outside the picture
-    sum += seen * ((knee.y - hip.y) / shin); x += seen * hip.x; weight += seen;
+    const rise = (knee.y - hip.y) / shin;
+    straightest = Math.max(straightest, rise); legs[i] = { rise, foot: ankle.y, shin };
+    sum += seen * rise; x += seen * hip.x; weight += seen;
   }
-  return weight ? { rise: sum / weight, x: x / weight } : null;
+  return weight ? { rise: Math.max(sum / weight, straightest - LIMITS.uneven), x: x / weight, legs } : null;
 }
 
 /** Why measure() got nothing, so you know what to fix. @param {Point[] | undefined} body @returns {"nobody" | "feet" | null} */
@@ -48,6 +53,8 @@ export function squatCounter(limits = LIMITS) {
   let standing = 0, smooth = 0, x = 0, last = -1, seenAt = -1;
   /** @type {number[]} */ let settling = [];
   let settleFrom = 0;
+  /** Where each foot stands. @type {(number | null)[]} */ let floor = [null, null];
+  /** The two legs at the lowest point, and how far each foot rose, in shins. For tuning. */ let legs = "";
   /** Movements too quick to judge, kept for tuning. @type {{ depth: number, ms: number, blind?: boolean }[]} */ const skipped = [];
   /** @type {{ from: number, lowest: number, highest: number, blind?: boolean } | null} */ let squat = null;
 
@@ -79,17 +86,25 @@ export function squatCounter(limits = LIMITS) {
       if (!standing) return null;
     }
 
+    // A squat keeps both feet down.
+    const raised = m.legs.map((leg, i) => (leg && floor[i] !== null ? (/** @type {number} */ (floor[i]) - leg.foot) / leg.shin : 0));
+    if (squat && Math.max(...raised) > limits.foot) { pause(); return null; }
+
     depth = smooth / standing;
     if (waiting) { // no judging a squat we only saw half of
       if (depth < limits.up) return null;
       waiting = false;
     }
+    if (!squat && depth >= limits.up) floor = m.legs.map((leg, i) => leg?.foot ?? floor[i]);
     if (!squat) {
       if (depth < limits.down) squat = { from: now, lowest: depth, highest: depth, blind: froze };
       else standing += (smooth - standing) * 0.01; // follow slow drifts, like stepping closer
       return null;
     }
-    if (depth < squat.lowest) squat.lowest = squat.highest = depth;
+    if (depth < squat.lowest) {
+      squat.lowest = squat.highest = depth;
+      legs = m.legs.map((leg, i) => (leg ? `${(leg.rise / standing).toFixed(2)} foot ${raised[i].toFixed(2)}` : "unseen")).join(", ");
+    }
     squat.highest = Math.max(squat.highest, depth);
     if (now - squat.from > limits.slowest) { pause(); return null; } // sat down, probably
     if (depth >= limits.up) { const done = squat; squat = null; return judge(done, now); }
@@ -117,6 +132,7 @@ export function squatCounter(limits = LIMITS) {
     skipped,
     get counted() { return counted; },
     get refused() { return refused; },
+    get legs() { return legs; },
     get ready() { return standing > 0; },
     /** How far down, from 0 standing to 1 low enough. */
     get progress() { return standing ? Math.min(1, Math.max(0, (1 - depth) / (1 - limits.deep))) : 0; },

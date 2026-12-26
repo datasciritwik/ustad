@@ -35,6 +35,29 @@ for (const v of views) {
   test(`counts deep squats: ${name}`, () => assert.deepEqual(film([95, 90, 100], v).reps, ["counted", "counted", "counted"]));
   test(`refuses half squats: ${name}`, () => assert.deepEqual(film([50, 55, 45], v).reps, ["refused", "refused", "refused"]));
 }
+// Stands on one leg and pulls the other knee up to `deg` (90 is thigh level), foot hanging below it.
+const lifted = (deg, view) => {
+  const body = person(4, view), up = person(deg, view), hip = body[23], drop = hip.y - up[23].y, over = hip.x - up[23].x;
+  for (const i of [25, 27]) body[i] = { ...up[i], x: up[i].x + over, y: up[i].y + drop };
+  return body;
+};
+const marching = (view, hidden = false) => {
+  const c = squatCounter(), rnd = noise(9); let now = 0, short = 0; const reps = [];
+  const show = (body) => { if (hidden) for (const i of [24, 26, 28]) body[i].visibility = 0.1; const r = c.see(body, now); if (r) reps.push(r.kind); if (c.short) short++; now += 1000 / 30; };
+  for (let i = 0; i < 40; i++) show(person(4, { ...view, rnd }));
+  for (const deg of [60, 90, 120]) for (const ms of [500, 700, 1500]) {
+    for (const from = now; now < from + ms;) show(lifted(4 + (deg - 4) * Math.sin((Math.PI * (now - from)) / ms) ** 2, { ...view, rnd }));
+    for (let i = 0; i < 15; i++) show(person(4, { ...view, rnd }));
+  }
+  for (let i = 0; i < 30; i++) show(person(4, { ...view, rnd }));
+  for (const from = now; now < from + 1500;) show(person(4 + 91 * Math.sin((Math.PI * (now - from)) / 1500) ** 2, { ...view, rnd }));
+  for (let i = 0; i < 20; i++) show(person(4, { ...view, rnd }));
+  return { reps, short };
+};
+test("lifting one knee isn't a squat, and a real squat after it still counts", () => {
+  for (const v of views) for (const shake of [0, 0.003]) for (const hidden of v.turn === 90 ? [false, true] : [false])
+    assert.deepEqual(marching({ ...v, shake }, hidden), { reps: ["counted"], short: 0 }, JSON.stringify({ ...v, shake, hidden }));
+});
 test("same answers near and far, on slow and fast phones, with shaky points", () => {
   for (const away of [2, 4]) for (const fps of [12, 60]) assert.deepEqual(film([95, 50], { away, shake: 0.004 }, { fps }).reps, ["counted", "refused"], `${away} m, ${fps} fps`);
 });
