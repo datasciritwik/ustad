@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8130",
+    "db": "wrangler d1 migrations apply ustad --local",
     "test": "node --test backend/*.test.ts frontend/*.test.js",
     "check": "tsc",
     "voices": "node --env-file=.env backend/voices.ts",

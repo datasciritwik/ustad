@@ -1,0 +1,41 @@
+// Remembers each workout, so today can be compared with last time. Counts only: nothing that says who you are.
+export type Workout = { exercise: string; started_at: number; seconds: number; counted: number; refused: number };
+type Statement = { bind(...values: unknown[]): Statement; first<T>(): Promise<T | null> };
+export type Database = { prepare(sql: string): Statement; batch(statements: Statement[]): Promise<unknown> };
+type Limit = { limit(o: { key: string }): Promise<{ success: boolean }> };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const EXERCISES = ["squat"];
+const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max;
+const reply = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+/** We keep a hash, so nobody who reads the database can pretend to be your phone. */
+const hash = async (id: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+/** POST saves a workout and returns the one before it. DELETE forgets everything about you. */
+export async function workouts(req: Request, url: URL, env: { DB?: Database; SAVE_LIMIT?: Limit }, now = Date.now()): Promise<Response> {
+  if (req.method !== "POST" && req.method !== "DELETE") return reply({ error: "Not found" }, 404);
+  if (new URL(req.headers.get("Origin") ?? "http://none").host !== url.host) return reply({ error: "Only from Ustad's own page" }, 403);
+  if (!env.DB) return reply({ error: "Ustad isn't keeping results yet" }, 503);
+  const limited = await env.SAVE_LIMIT?.limit({ key: req.headers.get("CF-Connecting-IP") ?? "local" });
+  if (limited && !limited.success) return reply({ error: "Slow down. Try again in a minute." }, 429);
+
+  const text = await req.text();
+  let m: any;
+  try { m = text.length <= 500 ? JSON.parse(text) : null; } catch { m = null; }
+  if (!UUID.test(m?.user)) return reply({ error: "That doesn't look right" }, 400);
+  const user = await hash(m.user);
+  if (req.method === "DELETE") {
+    await env.DB.batch([env.DB.prepare("DELETE FROM workouts WHERE user_id = ?").bind(user), env.DB.prepare("DELETE FROM users WHERE user_id = ?").bind(user)]);
+    return reply({ deleted: true });
+  }
+  if (!UUID.test(m.workout) || !EXERCISES.includes(m.exercise) || !whole(m.seconds, 6 * 3600) || !whole(m.counted, 5000) || !whole(m.refused, 5000) || !(m.counted + m.refused)) return reply({ error: "That doesn't look right" }, 400);
+  const started = now - m.seconds * 1000; // our clock, because phones can be wrong
+  // Sent twice, on a bad connection? The second one changes nothing.
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO users (user_id, created_at) VALUES (?, ?)").bind(user, now),
+    env.DB.prepare("INSERT OR IGNORE INTO workouts (workout_id, user_id, exercise, started_at, seconds, counted, refused) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(m.workout, user, m.exercise, started, m.seconds, m.counted, m.refused),
+  ]);
+  const last = await env.DB.prepare("SELECT exercise, started_at, seconds, counted, refused FROM workouts WHERE user_id = ? AND exercise = ? AND workout_id <> ? ORDER BY started_at DESC LIMIT 1").bind(user, m.exercise, m.workout).first<Workout>();
+  return reply({ last });
+}

@@ -28,7 +28,7 @@
   button { font: inherit; font-weight: 750; min-height: 54px; border: 0; border-radius: 12px; padding: 0 20px; background: #0d0c0c; color: #fff; flex: 1; }
   #fine { background: #fff; color: #0d0c0c; flex: 2; }
   .small a { color: inherit; }
-  #copy { min-height: 0; padding: 4px; background: none; color: inherit; text-decoration: underline; }
+  #copy, #forget { min-height: 0; padding: 4px; background: none; color: inherit; text-decoration: underline; }
   /* He's there: what he is doing, or what he just heard. */
   #ear { position: absolute; left: 16px; top: 16px; max-width: calc(100% - 112px); margin: 0; padding: 6px 12px; border-radius: 14px; background: rgb(13 12 12 / .72); color: #fff; font-size: 16px; }
   #ear::before { content: "● "; color: #f22f1d; }
@@ -50,7 +50,7 @@
 <header><div><div id="count" aria-label="Good squats">0</div><p id="now"></p><button id="next" hidden>Next song</button></div><iframe id="song" title="Song, played by YouTube" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><p id="say" role="status">Put the phone at knee height. Step back until it sees your feet.</p></header>
 <div class="view" id="view"><video muted playsinline></video><div id="guide" aria-hidden="true" hidden><div id="fill"></div><div id="line"></div></div><p id="cue" hidden></p><p id="ear" hidden></p></div>
 <footer><select id="lang" aria-label="Language he shouts in"></select><button id="fine" hidden>I feel fine now</button><button id="go">Start</button></footer>
-<p class="small">Test version. Your video never leaves this device. <span id="voice" hidden>While he listens, your voice goes to Sarvam.</span> Songs come from YouTube. We save nothing. <a href="https://github.com/datasciritwik/ustad">Code</a> <button id="copy" hidden>Copy results</button></p>
+<p class="small">Test version. Your video never leaves this device. <span id="voice" hidden>While he listens, your voice goes to Sarvam.</span> Songs come from YouTube. We save your squat counts under a random number, and nothing else. <button id="forget" hidden>Delete my results</button> <a href="https://github.com/datasciritwik/ustad">Code</a> <button id="copy" hidden>Copy results</button></p>
 <div id="help" role="alertdialog" aria-modal="true" aria-labelledby="help-say help-en" tabindex="-1" hidden><p id="help-say"></p><p id="help-en">Stop and sit down. Call 112 now.</p><a id="dial" href="tel:112">112</a><button id="okay">I’m okay</button></div>
 <script type="module">
   import { call, onset } from "./live.js";
@@ -59,6 +59,7 @@
   import { coach } from "./coach.js";
   import { LANGUAGES, SPOKEN, pick } from "./lines.js";
   import { embed, jukebox, youtube } from "./songs.js";
+  import { compare, forget, remembered, save } from "./results.js";
   const $ = (q) => document.querySelector(q), query = new URLSearchParams(location.search);
   const say = (t) => { if ($("#say").textContent !== t) { $("#say").textContent = t; $("#say").className = t.length > 45 ? "long" : ""; } };
   const log = [], voices = {}, choice = $("#lang");
@@ -80,7 +81,7 @@
     gone: () => { note("YouTube won't play here"); $("#song").style.visibility = "hidden"; $("#next").hidden = true; $("#now").textContent = "No song: this browser is blocking YouTube, or it didn't load"; },
   });
   $("#song").src = embed(music.song.id); $("#now").textContent = `${music.song.title}, ${music.song.by}`;
-  youtube($("#song"), { ready: () => music.ready(), state: (s) => { music.state(s); line?.song(music.playing ? music.song.id : ""); }, broken: (code) => { note(`that song won't play here (${code})`); music.broken(code); } }).then((p) => { yt = p; }).catch(() => {});
+  youtube($("#song"), { ready: () => music.ready(), state: (s) => { if (on && s < 4) note(`song ${["", "ended", "playing", "paused", "loading"][s + 1] || "waiting"}`); music.state(s); line?.song(music.playing ? music.song.id : ""); }, broken: (code) => { note(`that song won't play here (${code})`); music.broken(code); } }).then((p) => { yt = p; }).catch(() => {});
   $("#next").onclick = () => music.next();
 
   // Recorded lines play from the phone at once, with or without a connection.
@@ -190,7 +191,19 @@
     } catch { say("Ustad can't hear you right now. Squats still count."); }
     finally { ringing = false; }
   };
+  let workout = "";
+  // Once per workout, whether you tap Stop or just close the page.
+  const finish = () => {
+    const today = { counted: counter.counted, refused: counter.refused }, id = workout;
+    workout = "";
+    if (!id || !(today.counted + today.refused)) return null;
+    return Object.assign(save({ workout: id, seconds: Math.round((performance.now() - startedAt) / 1000), ...today }), { today });
+  };
+  addEventListener("pagehide", () => { if (on) finish()?.catch(() => {}); });
+  $("#forget").hidden = !remembered();
+  $("#forget").onclick = () => forget().then(() => { $("#forget").hidden = true; say("Deleted. He doesn't remember you now."); }, () => say("That didn't work. Try again."));
   const stop = (why) => {
+    const result = on && finish();
     if (on) note(health());
     if (on) note(`${Math.round((1000 * frames) / (performance.now() - startedAt))} pictures a second, froze ${froze} times`);
     on = resting = back = false; line?.hangUp(); line = null; music.stop(); document.body.classList.remove("on"); $("#next").hidden = true;
@@ -199,6 +212,7 @@
     $("#guide").hidden = $("#cue").hidden = $("#ear").hidden = $("#fine").hidden = true; choice.hidden = choice.disabled = false;
     $("#copy").hidden = !log.length; $("#go").textContent = "Start";
     say(why || "Done. Tap Start to go again.");
+    result?.then((last) => { if (!on) { $("#forget").hidden = false; say(compare(result.today, last)); } }, () => { if (!on) say(`${compare(result.today, null).split(". ")[0]}. That one couldn't be saved.`); });
   };
   // A browser can silently pause the camera or our sound when another player starts. Write it down, and start them again.
   const health = () => `camera ${$("video").paused ? "paused" : "on"} at ${$("video").currentTime.toFixed(1)} s, sound ${sound.state} at ${sound.currentTime.toFixed(1)} s, ${frames} pictures checked`;
@@ -228,7 +242,7 @@
       SPOKEN.forEach(load);
       $("video").srcObject = new MediaStream(media.getVideoTracks()); await $("video").play();
       awake = await navigator.wakeLock?.request("screen").catch(() => null);
-      counter = squatCounter(); log.length = checks = 0; problem = told = ""; seenAt = frames = froze = 0; startedAt = performance.now(); $("#count").textContent = 0;
+      counter = squatCounter(); log.length = checks = 0; problem = told = ""; seenAt = frames = froze = 0; startedAt = performance.now(); $("#count").textContent = 0; workout = crypto.randomUUID();
       lastMove = talkedAt = performance.now();
       document.body.classList.add("on"); $("#next").hidden = $("#song").style.visibility === "hidden"; sung = 0;
       on = choice.disabled = true; $("#copy").hidden = true; $("#go").textContent = "Stop";
