@@ -52,11 +52,14 @@ export async function watchBody(video, onBody, onTrouble = () => {}, onProgress 
   const [{ PoseLandmarker }, model, engine] = await Promise.all([import(`${CDN}/vision_bundle.mjs`), getModel(report(0)), download(`${CDN}/wasm/vision_wasm_internal.wasm`, report(1))]);
   const files = { wasmLoaderPath: `${CDN}/wasm/vision_wasm_internal.js`, wasmBinaryPath: URL.createObjectURL(new Blob([engine], { type: "application/wasm" })) };
   const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", numPoses: 1 });
-  let pose = await make("GPU").catch(() => make("CPU")), last = -1, bad = 0, mending = false;
+  // Apple's engine on a Mac freezes the whole page for 10 to 20 seconds while the graphics chip warms up. The processor starts in one.
+  const asked = new URLSearchParams(globalThis.location?.search).get("body"), mac = navigator.vendor?.startsWith("Apple") && !navigator.maxTouchPoints;
+  const start = () => (asked === "cpu" || (mac && asked !== "gpu") ? make("CPU") : make("GPU").catch(() => make("CPU")));
+  let pose = await start(), last = -1, bad = 0, mending = false;
   // Phones can take the graphics chip away mid-set. Don't stop: after a few bad frames, start the model again.
   const mend = async () => {
     mending = true;
-    try { const broken = pose; pose = await make("GPU").catch(() => make("CPU")); bad = 0; broken.close(); }
+    try { const broken = pose; pose = await start(); bad = 0; broken.close(); }
     catch (e) { onTrouble(`restart failed: ${e.message}`); await new Promise((r) => setTimeout(r, 2000)); }
     mending = false;
   };
