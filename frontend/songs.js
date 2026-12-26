@@ -1,0 +1,126 @@
+// The songs, and when they may play. YouTube's own player does the playing.
+/** @typedef {{ id: string, title: string, by: string }} Song */
+/** Workout songs only, checked by hand. @type {Song[]} */
+export const SONGS = [
+  { id: "sWTLNHPrRrk", title: "Sultan", by: "Sukhwinder Singh" },
+  { id: "OQVU_cJdxxU", title: "Chak De India", by: "Sukhwinder Singh" },
+  { id: "TDF_KVcC4Qg", title: "Kar Har Maidaan Fateh", by: "Sukhwinder Singh" },
+  { id: "_r8k7tXvDuQ", title: "Ziddi Dil", by: "Vishal Dadlani" },
+  { id: "Oyu1myRjhZg", title: "Zinda", by: "Siddharth Mahadevan" },
+  { id: "bp-KoLN-6G0", title: "Dangal", by: "Daler Mehndi" },
+  { id: "hLar2soqAlc", title: "Malhari", by: "Vishal Dadlani" },
+  { id: "UBhXquUhomY", title: "Apna Time Aayega", by: "Ranveer Singh, DIVINE" },
+  { id: "4882Hi-TtHM", title: "Get Ready To Fight", by: "Benny Dayal" },
+  { id: "Jo-R_DYhrQM", title: "Jee Karda", by: "Divya Kumar" },
+  { id: "AgbS2WsZK_A", title: "Khalibali", by: "Shivam Pathak" },
+  { id: "uyLDzc0V0OU", title: "Brothers Anthem", by: "Vishal Dadlani" },
+  { id: "3IIaOLK2aNY", title: "Challa", by: "Romy" },
+  { id: "cR-1jP33kqA", title: "Lakshya", by: "Shankar Mahadevan" },
+  { id: "IoAEPxv2ZHA", title: "Ghamand Kar", by: "Sachet-Parampara" },
+  { id: "4wlePfO-fps", title: "Dhaakad", by: "Raftaar" },
+  { id: "c3P3lKFqYYM", title: "Mundian To Bach Ke", by: "Panjabi MC" },
+  { id: "RBPAiikfT58", title: "Singh Is Kinng", by: "Snoop Dogg, RDB" },
+  { id: "_d5fP57qc34", title: "Jagga Jiteya", by: "Daler Mehndi" },
+  { id: "CGlVHsCbbSQ", title: "Rang De Basanti", by: "Daler Mehndi" },
+  { id: "FGjQIHVUECk", title: "Kandhon Se Milte Hain Kandhe", by: "Sonu Nigam" },
+  { id: "x5fYTPvrz4g", title: "Manzar Hai Yeh Naya", by: "Shantanu Sudame" },
+  { id: "xwwAVRyNmgQ", title: "Jai Ho", by: "A.R. Rahman" },
+  { id: "bmyv0nRkDmc", title: "Aashayein", by: "KK, Salim Merchant" },
+  { id: "mzxHflxI-es", title: "Zindagi Ek Safar Hai Suhana", by: "Kishore Kumar" },
+  { id: "eEeX2QMlSlo", title: "Yun Hi Chala Chal", by: "Udit Narayan" },
+  { id: "jCEdTq3j-0U", title: "Gallan Goodiyaan", by: "From Dil Dhadakne Do" },
+  { id: "k4yXQkG2s1E", title: "Kala Chashma", by: "Amar Arshi, Badshah" },
+];
+
+/** A new order each workout, and no song twice until all have played. @param {() => number} random */
+export function* shuffled(songs = SONGS, random = Math.random) {
+  /** @type {Song | undefined} */ let last;
+  for (;;) {
+    const left = [...songs];
+    while (left.length) {
+      let i = Math.floor(random() * left.length);
+      if (left[i] === last && left.length > 1) i = (i + 1) % left.length;
+      [last] = left.splice(i, 1);
+      yield last;
+    }
+  }
+}
+
+const RESUME = 500, STUCK = 4000, TRIES = 5; // ms, ms, broken songs in a row
+/**
+ * Plays only while a workout is on and nobody is talking. Every reason to be quiet is held by name, so
+ * one voice ending can't bring the song back over another.
+ * @param {{ play(): void, pause(): void, load(song: Song): void, cue(song: Song): void }} player
+ * @param {{ songs?: Iterator<Song>, show?: (song: Song) => void, stuck?: (yes: boolean) => void, gone?: () => void, later?: (f: () => void, ms: number) => any, cancel?: (id: any) => void }} [options]
+ */
+export function jukebox(player, { songs = shuffled(), show = () => {}, stuck = () => {}, gone = () => {}, later = setTimeout, cancel = clearTimeout } = {}) {
+  /** @type {Map<string, any>} */ const quiet = new Map();
+  let on = false, broken = 0, playing = false, loaded = false, refused = false, song = /** @type {Song} */ (songs.next().value);
+  let resume = /** @type {any} */ (0), watch = /** @type {any} */ (0);
+  const wanted = () => on && !refused && !quiet.size && broken < TRIES;
+  const start = () => {
+    if (!wanted()) return;
+    player.play();
+    cancel(watch); watch = later(() => { if (wanted() && !playing) loaded ? stuck(true) : gone(); }, STUCK);
+  };
+  const next = () => {
+    song = /** @type {Song} */ (songs.next().value); playing = false;
+    if (!refused) show(song);
+    if (on) { player.load(song); if (wanted()) start(); else player.pause(); } else player.cue(song); // ready for the next workout, silent
+  };
+  const release = (/** @type {string} */ why) => {
+    if (!quiet.has(why)) return;
+    cancel(quiet.get(why)); quiet.delete(why);
+    cancel(resume); resume = later(start, RESUME); // a breath first, so it doesn't jump in between two sentences
+  };
+  return {
+    get song() { return song; },
+    get playing() { return playing && wanted(); },
+    /** Call this inside the tap, or phones won't allow the sound. */
+    start() { on = true; broken = 0; quiet.clear(); if (refused) return gone(); show(song); start(); },
+    stop() { on = playing = false; cancel(resume); cancel(watch); for (const t of quiet.values()) cancel(t); quiet.clear(); stuck(false); player.pause(); next(); },
+    next() { broken = 0; next(); },
+    /** Quiet for this reason, until released or `ms` have passed. @param {string} why @param {number} [ms] */
+    hold(why, ms) {
+      if (!on) return;
+      cancel(quiet.get(why)); cancel(resume);
+      if (!quiet.size) player.pause();
+      quiet.set(why, ms ? later(() => release(why), ms) : 0);
+    },
+    release,
+    /** The player has loaded, perhaps after you tapped Start. */
+    ready() { loaded = true; if (on && !refused) show(song); start(); },
+    /** What YouTube's player says: 0 ended, 1 playing, 2 paused. @param {number} state */
+    state(state) {
+      if (state === 0) { if (on) next(); }
+      else if (state === 1) {
+        playing = true; broken = 0; stuck(false);
+        quiet.delete("tapped");
+        if (!wanted()) player.pause(); // it started late, over someone talking
+      } else if (state === 2) {
+        playing = false;
+        if (wanted()) quiet.set("tapped", 0); // you paused it yourself: it waits for you
+      }
+    },
+    /** This one won't play here. 153: YouTube refuses this whole browser, often because of a blocker, so another song won't help. @param {number} [code] */
+    broken(code) {
+      broken++; playing = false;
+      if (code === 153) refused = true;
+      if (!refused && broken < TRIES) return next();
+      cancel(watch); gone();
+    },
+  };
+}
+
+/** YouTube's player inside an iframe that's already on the page. @param {HTMLIFrameElement} frame @param {{ ready(): void, state(s: number): void, broken(code: number): void }} on */
+export async function youtube(frame, on) {
+  const w = /** @type {any} */ (window);
+  if (!w.YT?.Player) await new Promise((done, fail) => {
+    w.onYouTubeIframeAPIReady = done;
+    document.head.append(Object.assign(document.createElement("script"), { src: "https://www.youtube.com/iframe_api", onerror: fail }));
+  });
+  const player = new w.YT.Player(frame, { events: { onReady: on.ready, onStateChange: (/** @type {any} */ e) => on.state(e.data), onError: (/** @type {any} */ e) => on.broken(e.data) } });
+  return player;
+}
+/** @param {string} id */
+export const embed = (id) => `https://www.youtube-nocookie.com/embed/${id}?${new URLSearchParams({ enablejsapi: "1", controls: "0", playsinline: "1", rel: "0", disablekb: "1", origin: location.origin })}`;

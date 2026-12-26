@@ -7,11 +7,16 @@
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100svh; background: #f22f1d; color: #0d0c0c; font: 600 18px/1.3 system-ui, sans-serif; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
-  header { height: 156px; }
-  header, footer { padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  body { margin: 0; min-height: 100svh; height: 100svh; background: #f22f1d; color: #0d0c0c; font: 600 18px/1.3 system-ui, sans-serif; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  footer { padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  header { padding: 12px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 8px 16px; align-items: center; }
+  /* YouTube's own player: at least 200 by 200, and nothing may cover it while it plays. */
+  #song { width: 200px; height: 200px; border: 0; display: block; background: #0d0c0c; }
+  #now { margin: 8px 0 0; font-size: 15px; line-height: 1.25; }
+  #next { flex: none; min-height: 44px; padding: 0; background: none; color: inherit; text-decoration: underline; }
+  .on .small { display: none; }
   #count { font-size: clamp(96px, 30vw, 180px); line-height: .85; font-weight: 900; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
-  #say { font-size: clamp(20px, 6.4vw, 28px); font-weight: 800; line-height: 1.2; text-align: right; max-width: 11em; margin: 0; }
+  #say { grid-column: 1 / -1; font-size: clamp(20px, 6vw, 28px); font-weight: 800; line-height: 1.2; min-height: 2.4em; margin: 0; }
   .view { position: relative; min-height: 0; background: #0d0c0c; }
   /* How low you are. The fill comes down with you; reach the line and it turns white. */
   #guide { position: absolute; inset: 16px 16px 16px auto; width: 64px; border-radius: 14px; overflow: hidden; background: rgb(13 12 12 / .72); box-shadow: 0 0 0 3px #fff; }
@@ -37,15 +42,15 @@
   #help :is(a, button):focus-visible { outline-color: #0d0c0c; }
   .small { margin: -4px 20px 14px; font-size: 15px; text-align: center; }
   [hidden] { display: none !important; }
-  #say.long { font-size: clamp(17px, 4.8vw, 24px); max-width: 15em; }
+  #say.long { font-size: clamp(17px, 4.8vw, 24px); min-height: 0; }
   select { font: inherit; font-weight: 750; min-height: 54px; min-width: 0; max-width: 44%; border: 3px solid #0d0c0c; border-radius: 12px; padding: 0 10px; background: #fff; color: #0d0c0c; }
   button:disabled { opacity: .55; }
   :is(button, select):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 </style>
-<header><div id="count" aria-label="Good squats">0</div><p id="say" role="status">Put the phone at knee height. Step back until it sees your feet.</p></header>
+<header><div><div id="count" aria-label="Good squats">0</div><p id="now"></p><button id="next" hidden>Next song</button></div><iframe id="song" title="Song, played by YouTube" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><p id="say" role="status">Put the phone at knee height. Step back until it sees your feet.</p></header>
 <div class="view" id="view"><video muted playsinline></video><div id="guide" aria-hidden="true" hidden><div id="fill"></div><div id="line"></div></div><p id="cue" hidden></p><p id="ear" hidden></p></div>
 <footer><select id="lang" aria-label="Language he shouts in"></select><button id="fine" hidden>I feel fine now</button><button id="go">Start</button></footer>
-<p class="small">Test version. Your video never leaves this device. <span id="voice" hidden>While he listens, your voice goes to Sarvam.</span> We save nothing. <a href="https://github.com/datasciritwik/ustad">Code</a> <button id="copy" hidden>Copy results</button></p>
+<p class="small">Test version. Your video never leaves this device. <span id="voice" hidden>While he listens, your voice goes to Sarvam.</span> Songs come from YouTube. We save nothing. <a href="https://github.com/datasciritwik/ustad">Code</a> <button id="copy" hidden>Copy results</button></p>
 <div id="help" role="alertdialog" aria-modal="true" aria-labelledby="help-say help-en" tabindex="-1" hidden><p id="help-say"></p><p id="help-en">Stop and sit down. Call 112 now.</p><a id="dial" href="tel:112">112</a><button id="okay">I’m okay</button></div>
 <script type="module">
   import { call, onset } from "./live.js";
@@ -53,6 +58,7 @@
   import { LIMITS, squatCounter, trouble } from "./squat.js";
   import { coach } from "./coach.js";
   import { LANGUAGES, SPOKEN, pick } from "./lines.js";
+  import { embed, jukebox, youtube } from "./songs.js";
   const $ = (q) => document.querySelector(q), query = new URLSearchParams(location.search);
   const say = (t) => { if ($("#say").textContent !== t) { $("#say").textContent = t; $("#say").className = t.length > 45 ? "long" : ""; } };
   const log = [], voices = {}, choice = $("#lang");
@@ -66,10 +72,22 @@
   const words = () => LANGUAGES[choice.value];
   const load = (name) => fetch(`/voice/${choice.value}/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => sound.decodeAudioData(b)).then((b) => (voices[name] = b)).catch(() => {});
 
+  // The song stops while anyone talks. If the microphone keeps hearing the singer, only his answers stop it.
+  let yt, sung = 0;
+  const music = jukebox({ play: () => yt?.playVideo?.(), pause: () => yt?.pauseVideo?.(), load: (s) => yt?.loadVideoById?.(s.id), cue: (s) => yt?.cueVideoById?.(s.id) }, {
+    show: (s) => { $("#song").style.visibility = ""; $("#next").hidden = !on; $("#now").textContent = `${s.title}, ${s.by}`; if (on) note(`song: ${s.title}`); },
+    stuck: (yes) => { if (yes) { note("the song didn't start"); $("#now").textContent = "Tap the picture to start the song"; } else $("#now").textContent = `${music.song.title}, ${music.song.by}`; },
+    gone: () => { note("YouTube won't play here"); $("#song").style.visibility = "hidden"; $("#next").hidden = true; $("#now").textContent = "No song: this browser is blocking YouTube, or it didn't load"; },
+  });
+  $("#song").src = embed(music.song.id); $("#now").textContent = `${music.song.title}, ${music.song.by}`;
+  youtube($("#song"), { ready: () => music.ready(), state: (s) => { music.state(s); line?.song(music.playing ? music.song.id : ""); }, broken: (code) => { note(`that song won't play here (${code})`); music.broken(code); } }).then((p) => { yt = p; }).catch(() => {});
+  $("#next").onclick = () => music.next();
+
   // Recorded lines play from the phone at once, with or without a connection.
   const shout = (name) => {
     const buffer = voices[name];
     if (!buffer) return false;
+    music.hold("shout", buffer.duration * 1000);
     if (line) line.interject(buffer, words()[name]);
     else { playing?.stop(); playing = sound.createBufferSource(); playing.buffer = buffer; playing.connect(sound.destination); playing.start(0, onset(buffer)); }
     return true;
@@ -114,7 +132,7 @@
     frameAt = now;
     lower(counter, rep, performance.now() - now);
     if (rep) {
-      note(`${rep.kind}, depth ${rep.depth.toFixed(2)}, ${(rep.ms / 1000).toFixed(1)} s`);
+      note(`${rep.kind}, depth ${rep.depth.toFixed(2)}, ${(rep.ms / 1000).toFixed(1)} s, legs ${counter.legs}`);
       $("#count").textContent = counter.counted;
       say(rep.kind === "counted" ? "✓" : words().shown?.half ?? words().half);
       line?.rep(rep.kind, counter.counted, counter.refused);
@@ -133,17 +151,21 @@
     return (m) => {
       if (m.type === "heard" && m.final) lastHeard = m.text;
       if (m.type !== "timing") talkedAt = performance.now();
+      if (m.type === "state") m.state === "listening" ? music.release("him") : music.hold("him");
+      if (m.type === "heard" && sung < 2) music.hold("you", 2500);
+      if (m.type === "skip" && music.song) sung++; else if (m.type === "say") sung = 0;
       if (m.type === "state") { const now = { listening: "Listening", thinking: "Thinking", speaking: "Speaking" }[m.state]; if (m.state !== "thinking") $("#ear").textContent = now; }
       else if (m.type === "ready") line?.rep("counted", counter.counted, counter.refused);
       else if (m.type === "heard") $("#ear").textContent = m.text;
       else if (m.type === "help") emergency(m.text);
       else if (m.type === "say") {
         say(m.text);
+        if (m.kind) music.hold("hurt");
         if (m.kind && !resting) { resting = choice.hidden = true; note(`paused, he thought you were hurt. Heard: ${lastHeard}`); $("#guide").hidden = true; $("#cue").hidden = false; $("#cue").textContent = "Rest"; $("#view").classList.remove("low"); $("#fine").hidden = false; }
       }
       else if (m.type === "over") {
         note(`call ended: ${m.reason || (m.again ? "dropped" : "you tapped Stop")}`); line = null; back = m.again && performance.now() - connectedAt > 10_000; // not in a loop, each try costs a minute
-        $("#ear").hidden = true;
+        $("#ear").hidden = true; music.release("him"); music.release("you");
         if (on && m.reason && !m.again) say(`${m.reason} Squats still count.`);
       }
     };
@@ -151,7 +173,7 @@
   let helpAt = 0;
   const emergency = (text) => {
     note(`showed the emergency message. Heard: ${lastHeard}`);
-    resting = true; $("#help-say").textContent = text; $("#help-say").lang = choice.value === "od" ? "or" : choice.value;
+    music.hold("hurt"); resting = true; $("#help-say").textContent = text; $("#help-say").lang = choice.value === "od" ? "or" : choice.value;
     if ($("#help").hidden) { $("#help").hidden = false; $("#help").focus(); helpAt = performance.now(); } // never select the call button: a stray Enter would press it
   };
   // Only a person's own tap may open the dialler, and not one already on its way when this appeared.
@@ -169,20 +191,34 @@
     finally { ringing = false; }
   };
   const stop = (why) => {
+    if (on) note(health());
     if (on) note(`${Math.round((1000 * frames) / (performance.now() - startedAt))} pictures a second, froze ${froze} times`);
-    on = resting = back = false; line?.hangUp(); line = null;
+    on = resting = back = false; line?.hangUp(); line = null; music.stop(); document.body.classList.remove("on"); $("#next").hidden = true;
     media?.getTracks().forEach((t) => t.stop());
     $("video").srcObject = null; sound.close(); awake?.release();
     $("#guide").hidden = $("#cue").hidden = $("#ear").hidden = $("#fine").hidden = true; choice.hidden = choice.disabled = false;
     $("#copy").hidden = !log.length; $("#go").textContent = "Start";
     say(why || "Done. Tap Start to go again.");
   };
-  $("#fine").onclick = () => { resting = choice.hidden = false; $("#fine").hidden = true; lastMove = performance.now(); note("you said you feel fine"); say("Slowly. Stop if it hurts again."); };
+  // A browser can silently pause the camera or our sound when another player starts. Write it down, and start them again.
+  const health = () => `camera ${$("video").paused ? "paused" : "on"} at ${$("video").currentTime.toFixed(1)} s, sound ${sound.state} at ${sound.currentTime.toFixed(1)} s, ${frames} pictures checked`;
+  const watchHealth = () => {
+    const mine = sound; let last = performance.now(), ticks = 0;
+    $("video").onpause = () => { if (on) { note("the browser paused the camera"); $("video").play().catch(() => note("the camera didn't restart")); } };
+    mine.onstatechange = () => { if (on && mine === sound) { note(`sound ${mine.state}`); if (mine.state !== "running") mine.resume().catch(() => {}); } };
+    const timer = setInterval(() => {
+      if (!on || mine !== sound) return clearInterval(timer);
+      const now = performance.now(), late = now - last - 1000; last = now; ticks++;
+      if (late > 700) note(`the whole page was stuck for ${Math.round(late)} ms`);
+      if (ticks === 3 || ticks % 10 === 0) note(health());
+    }, 1000);
+  };
+  $("#fine").onclick = () => { music.release("hurt"); resting = choice.hidden = false; $("#fine").hidden = true; lastMove = performance.now(); note("you said you feel fine"); say("Slowly. Stop if it hurts again."); };
   $("#go").onclick = async () => {
     if (on) return stop();
     $("#go").disabled = true; $("#go").textContent = "Starting…";
     sound = new AudioContext(); // inside the tap, or iPhones stay silent
-    sound.resume();
+    sound.resume(); music.start(); // the same tap unlocks the song
     const talk = await canTalk;
     if (navigator.audioSession) navigator.audioSession.type = talk ? "play-and-record" : "playback";
     const audio = talk && { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video = { facingMode: "user", width: 640, height: 480 };
@@ -194,12 +230,14 @@
       awake = await navigator.wakeLock?.request("screen").catch(() => null);
       counter = squatCounter(); log.length = checks = 0; problem = told = ""; seenAt = frames = froze = 0; startedAt = performance.now(); $("#count").textContent = 0;
       lastMove = talkedAt = performance.now();
+      document.body.classList.add("on"); $("#next").hidden = $("#song").style.visibility === "hidden"; sung = 0;
       on = choice.disabled = true; $("#copy").hidden = true; $("#go").textContent = "Stop";
       say("Phone at knee height. Stand still for a second.");
       for (const t of media.getTracks()) for (const what of ["ended", "mute", "unmute"]) t.addEventListener(what, () => on && note(`${t.kind} ${what}`));
+      watchHealth();
       connect();
     } catch (e) {
-      media?.getTracks().forEach((t) => t.stop()); sound.close();
+      media?.getTracks().forEach((t) => t.stop()); sound.close(); music.stop();
       $("#go").textContent = "Try again";
       say(e.name === "NotAllowedError" ? "Allow the camera and microphone, then try again." : "That didn't start. Try again.");
     } finally { $("#go").disabled = false; }

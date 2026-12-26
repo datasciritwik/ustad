@@ -4,6 +4,7 @@ import { LANGUAGES } from "../frontend/lines.js";
 import type { Env } from "./index.ts";
 import { DEFAULT_MIND, EARS, MINDS, MODEL, MOODS, SPEAKER, muse, type Message } from "./sarvam.ts";
 import { HELP, NOTES, URGENT, numbers, rules } from "./talk.ts";
+import { SONGS } from "../frontend/songs.js";
 
 export const SILENCE = 200; // ms of quiet before Saaras says you've stopped
 const HOLD = 300; // ms more before he opens his mouth, in case you only paused
@@ -129,11 +130,12 @@ type Turn = {
   stop: AbortController; endAt: number; times: Record<string, number>; past?: Exchange;
   note: boolean; before: string; heard: string; held: [string, boolean][]; // a guess isn't voiced until the transcript agrees
 };
-type FromBrowser = { type?: string; turn?: number; ms?: number; kind?: string; counted?: number; refused?: number; lasts?: number; said?: string };
+type FromBrowser = { type?: string; turn?: number; ms?: number; kind?: string; counted?: number; refused?: number; lasts?: number; said?: string; id?: string };
 
 export class Call {
   line: Line; lang: string; now: () => number;
   history: Exchange[] = [];
+  song?: { title: string; by: string };
   turn: Turn | null = null; old: Turn | null = null; count = 0;
   voice: Voice | null = null; voiceTurn: Turn | null = null;
   began = 0; active = 0; minutes = 0; over = false; ready = false;
@@ -182,6 +184,7 @@ export class Call {
 
   fromBrowser(m: FromBrowser) {
     if (this.over || !m) return;
+    if (m.type === "song") return void (this.song = SONGS.find((s) => s.id === m.id)); // only from our own list, so a page can't put words in the prompt
     if (m.type === "rep") { // facts for his next reply. A rep never makes him talk by itself.
       const count = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 999;
       if (["counted", "refused", "short"].includes(m.kind!) && count(m.counted) && count(m.refused)) {
@@ -307,7 +310,7 @@ export class Call {
       else {
         const messages: Message[] = [{ role: "system", content: rules(this.lang, !!this.reps) }];
         for (const h of this.history.slice(-KEEP)) messages.push({ role: "user", content: h.user }, { role: "assistant", content: h.said || "…" });
-        messages.push({ role: "user", content: this.reps ? `${t.user}\n${numbers(this.reps)}` : t.user }); // what changes goes last, so Sarvam can reuse the rest
+        messages.push({ role: "user", content: this.reps ? `${t.user}\n${numbers(this.reps, this.song)}` : t.user }); // what changes goes last, so Sarvam can reuse the rest
         const enough = new AbortController();
         for await (const delta of this.line.think(messages, AbortSignal.any([t.stop.signal, enough.signal]))) {
           if (stale()) return;
