@@ -6,18 +6,22 @@ A strict, funny gym trainer for people who don't want to work out. He watches yo
 
 This is an early test version. Turn the sound on, put your phone at knee height or lower, and step back until it sees your feet.
 
-1. Do 5 squats. The bar shows how low to go and when to come up.
+Pick your language, answer three quick questions or skip them, and tap Start.
+
+1. Do 5 squats. His moustache rides down the bar with you. Touch the white floor, then come up.
 2. Do a half one. He won't count it.
 3. Do nothing. He'll have something to say about that too.
 4. Talk to him while you squat. Ask "Ustad, kitne hue?"
 
-Something broke, or he counted wrong? Tap **Copy results** and [open an issue](https://github.com/datasciritwik/ustad/issues).
+Something broke, or he counted wrong? Tap **Copy results** on the last screen and [open an issue](https://github.com/datasciritwik/ustad/issues).
 
 ## Your privacy
 
 Your video never leaves your device. The body tracking runs in your browser.
 
 We save how many squats he counted and refused, when, and for how long, so he can compare today with last time. It's kept under a random number your browser makes up, with no name, email, voice or video. "Delete my results" removes it all.
+
+Your language, your answers to the three opening questions and your last count stay in your browser. The server doesn't get them, and "Delete my results" clears them too. The lettering comes from Google Fonts.
 
 Your voice goes to Sarvam while he's listening, so it can become words and an answer. We don't store it. We only count how many minutes were used in a day, across everyone.
 
@@ -26,7 +30,7 @@ Songs play in YouTube's own player, so YouTube knows a video was played, as it d
 ## What works today
 
 - Counts squats, quick or slow, and refuses half ones. Lifting one knee doesn't count
-- Plays a workout song during the set, pauses it while either of you talks, and starts the next one by itself. If your browser blocks YouTube, the workout carries on without music
+- Plays a workout song during the set, pauses it while either of you talks, and starts the next one by itself. If your browser blocks YouTube, the workout carries on without music. On a phone, swipe between the song and the camera. The song keeps playing on both, and he counts on both. Ustad runs the music too: ask him for another song, a minute ahead or the start again, or watch him change it himself when you do half squats, slow down or get eight good ones in a row
 - Shouts in Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia, using Sarvam's Bulbul v4 Flash. Native speakers haven't checked them all yet, so corrections are welcome
 - **Remembers your last workout.** When you stop, you see today against last time
 - **Live conversation.** Tap Start once, then just talk. You can interrupt him. He answers about a second after you stop
@@ -34,7 +38,9 @@ Songs play in YouTube's own player, so YouTube knows a video was played, as it d
 - **He knows when you aren't talking to him,** and checks on you if you go quiet
 - **If something hurts, he drops the act** and tells you to stop. For clear emergencies he says to call 112, and the screen shows it too. It never dials by itself. He isn't a doctor, and he can miss things
 
-Next: more exercises.
+The screens are in English and Hindi so far. The other nine languages have his voice and the big words during a squat; the rest shows in English for now.
+
+Next: every screen in all ten languages, and more exercises.
 
 ## Run it yourself
 
