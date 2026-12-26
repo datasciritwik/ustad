@@ -1,4 +1,4 @@
 {
   "compilerOptions": { "target": "ES2024", "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2024", "DOM"], "types": ["node"], "strict": true, "allowJs": true, "checkJs": true, "noEmit": true, "allowImportingTsExtensions": true },
-  "include": ["backend", "frontend/squat.js", "frontend/lines.js", "frontend/songs.js", "frontend/results.js", "frontend/live.js", "frontend/coach.js", "frontend/mic.js"]
+  "include": ["backend", "frontend/squat.js", "frontend/lines.js", "frontend/songs.js", "frontend/results.js", "frontend/live.js", "frontend/coach.js", "frontend/mic.js", "frontend/words.js", "frontend/finish.js", "frontend/prefs.js", "frontend/face.js"]
 }
