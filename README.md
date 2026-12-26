@@ -9,8 +9,7 @@ This is an early test version. Turn the sound on, put your phone at knee height 
 1. Do 5 squats. The bar shows how low to go and when to come up.
 2. Do a half one. He won't count it.
 3. Do nothing. He'll have something to say about that too.
-
-Talking to him isn't switched on there yet. [Run it yourself](#run-it-yourself) to try it.
+4. Talk to him while you squat. Ask "Ustad, kitne hue?"
 
 Something broke, or he counted wrong? Tap **Copy results** and [open an issue](https://github.com/datasciritwik/ustad/issues).
 
@@ -18,21 +17,21 @@ Something broke, or he counted wrong? Tap **Copy results** and [open an issue](h
 
 Your video never leaves your device, and we save nothing. The body tracking runs in your browser.
 
-In the version you can talk to, your voice goes to Sarvam while he's listening, so it can become words and an answer. We don't store it. We only count how many minutes were used in a day, across everyone.
+Your voice goes to Sarvam while he's listening, so it can become words and an answer. We don't store it. We only count how many minutes were used in a day, across everyone.
+
+Songs play in YouTube's own player, so YouTube knows a video was played, as it does on any site.
 
 ## What works today
 
-- Counts squats, quick or slow, and refuses half ones
+- Counts squats, quick or slow, and refuses half ones. Lifting one knee doesn't count
+- Plays a workout song during the set, pauses it while either of you talks, and starts the next one by itself. If your browser blocks YouTube, the workout carries on without music
 - Shouts in Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia, using Sarvam's Bulbul v4 Flash. Native speakers haven't checked them all yet, so corrections are welcome
-
-When you run it yourself, you can also talk to him:
-
 - **Live conversation.** Tap Start once, then just talk. You can interrupt him. He answers about a second after you stop
 - **He shouts during the rep, not after it.** A half squat gets a recorded "Aur neeche!" straight from your device, with no network in the way. If it would come late, he stays quiet
 - **He knows when you aren't talking to him,** and checks on you if you go quiet
 - **If something hurts, he drops the act** and tells you to stop. For clear emergencies he says to call 112, and the screen shows it too. It never dials by itself. He isn't a doctor, and he can miss things
 
-Next: switching on the conversation on the site, music that waits when he speaks, and more exercises.
+Next: more exercises.
 
 ## Run it yourself
 
