@@ -98,9 +98,9 @@ export async function call({ sound, mic, lang, mind, on }) {
       shouting.buffer = buffer; shouting.connect(sound.destination); shouting.start(0, onset(buffer));
       send({ type: "interject", turn, ms, lasts: Math.round(buffer.duration * 1000), said });
     },
-    /** The song playing now, so he knows whose words those are. @param {string} id empty when it stops */
-    song: (id) => send({ type: "song", id }),
-    /** Nobody is moving or talking. @param {"still" | "gone"} kind */
+    /** The song, and where it is, so he can control it and knows whose words those are. @param {string} id empty when none can play @param {boolean} [playing] @param {number} [at] seconds @param {number} [length] seconds */
+    song: (id, playing = false, at = 0, length = 0) => send({ type: "song", id, playing, at: Math.round(at), length: Math.round(length) }),
+    /** Something he may react to. @param {"still" | "gone" | "streak" | "halves" | "slowing"} kind */
     quiet: (kind) => send({ type: "quiet", kind }),
     /** What the camera just saw. Only facts for his next reply. @param {"counted" | "refused" | "short"} kind @param {number} counted @param {number} refused */
     rep: (kind, counted, refused) => send({ type: "rep", kind, counted, refused }),

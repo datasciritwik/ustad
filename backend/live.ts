@@ -3,7 +3,7 @@
 import { LANGUAGES } from "../frontend/lines.js";
 import type { Env } from "./index.ts";
 import { DEFAULT_MIND, EARS, MINDS, MODEL, MOODS, SPEAKER, muse, type Message } from "./sarvam.ts";
-import { HELP, NOTES, URGENT, numbers, rules } from "./talk.ts";
+import { HELP, NOTES, URGENT, numbers, order, rules, type Order, type Song } from "./talk.ts";
 import { SONGS } from "../frontend/songs.js";
 
 export const SILENCE = 200; // ms of quiet before Saaras says you've stopped
@@ -54,10 +54,10 @@ const same = (a: string, b: string) => { const key = (s: string) => words(s).fil
 
 const plain = (s: string) => s.replace(/[*_#`"“”]|\p{Extended_Pictographic}|[\u200d\ufe0f]/gu, "").replace(/\s+/g, " ").trim();
 
-/** Cuts the model's stream into pieces fit to speak, and keeps the CARE, HELP and SKIP markers off his tongue. */
+/** Cuts the model's stream into pieces fit to speak, and keeps the CARE, HELP, SKIP and SONG: markers off his tongue. */
 export function clauses() {
   let held = "", opened = false, sent = 0, spoken = 0, sentences = 0;
-  const out = { kind: false, help: false, skip: false, full: false };
+  const out = { kind: false, help: false, skip: false, full: false, song: "" };
   const take = (piece: string, rest: string) => {
     held = rest;
     const text = plain(piece);
@@ -75,6 +75,15 @@ export function clauses() {
       held += delta;
       if (/\bHELP\b/.test(held)) out.help = true;
       if (out.help || out.skip || out.full) return [];
+      // "SONG:NEXT;" is an order for the phone, wherever he puts it. Take it out, and wait for the rest of a half-written one.
+      let later = "";
+      const from = held.search(/[*`[(]*\bSONG\s*:/i);
+      if (from >= 0) {
+        const mark = /^[*`[(]*SONG\s*:([^;\n\])]*)(?:[;\n\])]+[*`]*|$)/i.exec(held.slice(from))!, whole = end || mark[0].length < held.length - from || /[;\n\])]$/.test(mark[0]);
+        if (whole) { out.song ||= mark[1].trim(); held = `${held.slice(0, from)} ${held.slice(from + mark[0].length)}`; return this.push("", end); }
+        later = held.slice(from); held = held.slice(0, from);
+        if (!held.trim()) { held = later; return []; }
+      }
       if (!opened) { // hold the first letters back until we know they aren't a marker
         const start = held.replace(/^[\s*"'“]+/, ""), head = start.toUpperCase();
         if (!end && head.length <= 4 && ["CARE", "HELP", "SKIP"].some((m) => m.startsWith(head))) return [];
@@ -97,6 +106,7 @@ export function clauses() {
         if (text) ready.push(text);
       }
       if (end && !out.full) { const text = take(held, ""); if (text) ready.push(text); }
+      held += later;
       return ready;
     },
   });
@@ -122,20 +132,20 @@ export type Line = {
   open(): Promise<void>; // the ears
   close(): void; // every socket
 };
-type Exchange = { user: string; said: string };
+type Exchange = { user: string; said: string; did?: string }; // did: his order for the song
 type Turn = {
   id: number; user: string; guess: boolean; confirmed: boolean; released: boolean; guarded: boolean;
   text: string; audio: Uint8Array[]; audioMs: number; startedAt: number; playedMs: number | null;
   asked: number; finals: number; written: boolean; finished: boolean; voiced: boolean;
   stop: AbortController; endAt: number; times: Record<string, number>; past?: Exchange;
-  note: boolean; before: string; heard: string; held: [string, boolean][]; // a guess isn't voiced until the transcript agrees
+  song: string; ordered: boolean; note: boolean; before: string; heard: string; held: [string, boolean][]; // a guess isn't voiced until the transcript agrees
 };
-type FromBrowser = { type?: string; turn?: number; ms?: number; kind?: string; counted?: number; refused?: number; lasts?: number; said?: string; id?: string };
+type FromBrowser = { type?: string; turn?: number; ms?: number; kind?: string; counted?: number; refused?: number; lasts?: number; said?: string; id?: string; playing?: boolean; at?: number; length?: number };
 
 export class Call {
   line: Line; lang: string; now: () => number;
   history: Exchange[] = [];
-  song?: { title: string; by: string };
+  song: (Song & { since: number }) | undefined;
   turn: Turn | null = null; old: Turn | null = null; count = 0;
   voice: Voice | null = null; voiceTurn: Turn | null = null;
   began = 0; active = 0; minutes = 0; over = false; ready = false;
@@ -184,7 +194,10 @@ export class Call {
 
   fromBrowser(m: FromBrowser) {
     if (this.over || !m) return;
-    if (m.type === "song") return void (this.song = SONGS.find((s) => s.id === m.id)); // only from our own list, so a page can't put words in the prompt
+    if (m.type === "song") {
+      const song = SONGS.find((s) => s.id === m.id), sec = (n: unknown) => (typeof n === "number" && n >= 0 && n < 36_000 ? n : 0);
+      return void (this.song = song && { title: song.title, by: song.by, playing: m.playing === true, at: sec(m.at), length: sec(m.length), since: this.now() }); // only from our own list, so a page can't put words in the prompt
+    }
     if (m.type === "rep") { // facts for his next reply. A rep never makes him talk by itself.
       const count = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 999;
       if (["counted", "refused", "short"].includes(m.kind!) && count(m.counted) && count(m.refused)) {
@@ -250,6 +263,7 @@ export class Call {
       this.line.browser({ type: "heard", text: t.user, final: true });
       for (const [piece, kind] of t.held.splice(0)) this.say(t, piece, kind);
       this.finish(t);
+      this.quietly(t);
       return this.release();
     }
     if (t) {
@@ -296,10 +310,10 @@ export class Call {
       id: ++this.count, user: full, guess, confirmed: !guess, released: false, guarded: false,
       text: "", audio: [], audioMs: 0, startedAt: 0, playedMs: null, asked: 0, finals: 0, written: false, finished: false, voiced: false,
       stop: new AbortController(), endAt: note ? now : this.endAt || now, times: {},
-      note, before: this.carry, heard: user, held: [],
+      song: "", ordered: false, note, before: this.carry, heard: user, held: [],
     });
     if (!guess && !note) { t.times.heard = now - t.endAt; this.line.browser({ type: "heard", text: full, final: true }); }
-    this.state("thinking");
+    if (!note) this.state("thinking"); // nobody asked, and he may do nothing: the song plays on until he speaks
     void this.reply(t);
   }
 
@@ -309,24 +323,26 @@ export class Call {
       if (URGENT.test(t.user)) cut.help = true;
       else {
         const messages: Message[] = [{ role: "system", content: rules(this.lang, !!this.reps) }];
-        for (const h of this.history.slice(-KEEP)) messages.push({ role: "user", content: h.user }, { role: "assistant", content: h.said || "…" });
-        messages.push({ role: "user", content: this.reps ? `${t.user}\n${numbers(this.reps, this.song)}` : t.user }); // what changes goes last, so Sarvam can reuse the rest
+        for (const h of this.history.slice(-KEEP)) messages.push({ role: "user", content: h.user }, { role: "assistant", content: `${h.did ? `SONG:${h.did}; ` : ""}${h.said}`.trim() || "…" });
+        messages.push({ role: "user", content: this.reps ? `${t.user}\n${numbers(this.reps, this.where())}` : t.user }); // what changes goes last, so Sarvam can reuse the rest
         const enough = new AbortController();
         for await (const delta of this.line.think(messages, AbortSignal.any([t.stop.signal, enough.signal]))) {
           if (stale()) return;
           for (const piece of cut.push(delta)) this.say(t, piece, cut.kind);
+          t.song = cut.kind ? "" : cut.song;
           if (cut.help || cut.skip || cut.full) break;
         }
         if (stale()) return;
         for (const piece of cut.push("", true)) this.say(t, piece, cut.kind);
+        t.song = cut.kind ? "" : cut.song;
       }
       if (cut.skip) { // that wasn't for him
         this.drop(); this.carry = "";
-        this.line.browser({ type: "skip" });
+        if (!t.note) this.line.browser({ type: "skip" });
         return this.state("listening");
       }
       if (cut.help) {
-        t.held = [];
+        t.held = []; t.song = "";
         if (t.voiced) { // the marker came late: unsay what he began, and say only our words
           this.revoice();
           t.text = ""; t.audio = []; t.audioMs = 0; t.asked = t.finals = 0; t.voiced = false;
@@ -334,6 +350,7 @@ export class Call {
         }
         this.say(t, HELP[this.lang], true);
       }
+      if (!t.text && !t.held.length && order(t.song)) { t.written = true; return this.quietly(t); }
       if (!t.text && !t.held.length) throw new Error("Token Factory returned nothing");
       t.written = true;
       this.finish(t);
@@ -344,6 +361,28 @@ export class Call {
       this.line.browser({ type: "sorry" });
       this.state("listening");
     }
+  }
+
+  /** Where the song is by now. */
+  private where(): Song | undefined {
+    const s = this.song;
+    return s && { ...s, at: Math.min(s.length || Infinity, s.at! + (s.playing ? (this.now() - s.since) / 1000 : 0)) };
+  }
+
+  /** The song does what he said, once, as he starts to say it. */
+  private obey(t: Turn) {
+    const what: Order | undefined = t.ordered ? undefined : order(t.song);
+    if (what) { t.ordered = true; this.line.browser({ type: "song", ...what }); }
+    return what;
+  }
+
+  /** He only touched the music, and said nothing. */
+  private quietly(t: Turn) {
+    if (this.turn !== t || !t.written || !t.confirmed || t.text || t.held.length || !this.obey(t)) return;
+    this.drop(); this.carry = "";
+    this.history.push({ user: t.user, said: "", did: t.song });
+    if (this.history.length > KEEP) this.history.shift();
+    this.state("listening");
   }
 
   private say(t: Turn, piece: string, kind: boolean) {
@@ -402,7 +441,7 @@ export class Call {
     if (!t || t.released || !t.confirmed || !t.audio.length || now - t.endAt < HOLD || now < this.shout.until) return;
     if (this.uttering || (this.loudAt > t.endAt + 250 && now - this.loudAt < 200)) return;
     t.released = true; t.startedAt = now; this.carry = ""; this.old = null;
-    t.past = { user: t.user, said: t.text };
+    t.past = { user: t.user, said: t.text, ...(this.obey(t) && { did: t.song }) };
     this.history.push(t.past);
     if (this.history.length > KEEP) this.history.shift();
     this.state("speaking");
@@ -446,7 +485,7 @@ export class Call {
     if (t.released) this.finishedAt = this.now(); // his echo may still be on its way
     if (!t.released || this.played(t) < 400) {
       if (t.past) this.history.splice(this.history.indexOf(t.past), 1);
-      this.carry = t.note ? "" : t.user;
+      this.carry = t.note || t.ordered ? "" : t.user; // done already: don't do it twice
     } else if (t.past) t.past.said = this.said(t);
     if (t.released) this.old = t;
   }
