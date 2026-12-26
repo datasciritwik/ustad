@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { workouts } from "./workouts.ts";
-import { compare } from "../frontend/results.js";
 
 // The real SQL and the real tables, on SQLite, which is what D1 is.
 const base = () => {
@@ -48,11 +47,4 @@ test("refuses other sites, nonsense and empty workouts", async () => {
   assert.equal((await send({}, set(ME, 1, 5))).status, 503);
   assert.equal((await send({ ...env, SAVE_LIMIT: { limit: async () => ({ success: false }) } }, set(ME, 1, 5))).status, 429);
   assert.equal((env.db.prepare("SELECT count(*) n FROM workouts").get() as any).n, 0);
-});
-test("compares today with last time, without lying about it", () => {
-  const w = (counted: number, refused = 0) => ({ counted, refused });
-  assert.equal(compare(w(5, 2), null), "Today: 5 good squats, 2 refused. That's your first one saved.");
-  assert.equal(compare(w(8), w(5, 2)), "Today: 8 good squats. Last time: 5. That's 3 more.");
-  assert.equal(compare(w(1, 1), w(5)), "Today: 1 good squat, 1 refused. Last time: 5. You showed up again.");
-  assert.equal(compare(w(5), w(5)), "Today: 5 good squats. Last time: 5. Same again.");
 });

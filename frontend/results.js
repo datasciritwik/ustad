@@ -1,13 +1,5 @@
-// Saves each workout, and says how today went against last time. Your browser makes up a random number for you; there's no account.
+// Saves each workout, and brings back the one before it. Your browser makes up a random number for you; there's no account.
 /** @typedef {{ counted: number, refused: number }} Result */
-
-/** @param {Result} today @param {Result | null} last */
-export function compare(today, last) {
-  const now = `Today: ${today.counted} good squat${today.counted === 1 ? "" : "s"}${today.refused ? `, ${today.refused} refused` : ""}.`;
-  if (!last) return `${now} That's your first one saved.`;
-  const more = today.counted - last.counted;
-  return `${now} Last time: ${last.counted}. ${more > 0 ? `That's ${more} more.` : more ? "You showed up again." : "Same again."}`;
-}
 
 const me = (make = true) => {
   try {
