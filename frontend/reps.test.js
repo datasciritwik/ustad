@@ -271,8 +271,11 @@ test("an ordinary push-up, elbows to about 90 degrees, counts", () => {
   for (let i = 0; i < 3; i++) { cam.rep(from, low, 1600); cam.stay(from, 300); }
   assert.deepEqual(cam.out, three("counted"));
 });
-test("every exercise in the app has a counter", () => {
-  for (const key of Object.keys(EXERCISES)) { assert.equal(repCounter(key).ready, false, key); assert.ok(VIEW[key] && GO[key], key); }
+for (const key of Object.keys(EXERCISES)) test(`${key}: the app can start counting it`, () => {
+  const c = repCounter(key);
+  assert.ok(VIEW[key] && GO[key]);
+  for (const f of [undefined, points(stand), points(seated), points(prone(0))]) for (let t = 0; t < 1000; t += 33) c.see(f, t, 4 / 3);
+  assert.equal(c.counted, 0);
 });
 test("bending the elbows without the body coming down is not a push-up", () => {
   const { from } = MOVES["push-up"], cam = camera("push-up");
@@ -324,6 +327,52 @@ test("a wide squat is not a lunge", () => {
   const cam = camera("lunge"); cam.stay(wide, 1200);
   for (let i = 0; i < 3; i++) { cam.rep(wide, low); cam.stay(wide, 500); }
   assert.deepEqual(cam.out, []);
+});
+/** A lunge seen from nearer the front: the feet stay close together on the picture, but one is nearer the phone, so lower. */
+const cornered = { ...lunged, k: /** @type {XY} */ ([0.5, 1.05]), a: /** @type {XY} */ ([0.15, 1.6]), k2: /** @type {XY} */ ([-0.05, 1.05]), a2: /** @type {XY} */ ([-0.1, 1.15]) };
+const lunges = (/** @type {Figure} */ from, /** @type {Figure} */ end, { settle = 1200, rest = 500, ms = 2000, view = {}, extra = {} } = {}) => {
+  const cam = camera("lunge", view); cam.stay(from, settle, extra);
+  for (let i = 0; i < 3; i++) { cam.rep(from, end, ms, 1, extra); cam.stay(from, rest, extra); }
+  return cam;
+};
+test("a lunge is one rep even when the model mixes up the legs at the bottom", () => {
+  const { from, to: end } = MOVES.lunge, cam = camera("lunge"); cam.stay(from, 1200);
+  for (let i = 0; i < 3; i++) {
+    cam.move(from, end, 800); cam.stay({ ...end, k2: end.k, a2: end.a }, 250); cam.stay(end, 100); cam.move(end, from, 800); cam.stay(from, 500);
+  }
+  assert.deepEqual(cam.out, three("counted"));
+});
+test("a short hang before the first pull-up is enough", () => {
+  const { from, to: end } = MOVES["pull-up"], cam = camera("pull-up");
+  // Legs still swinging from the jump, hands on the bar, half a second, then up.
+  for (let i = 0; i < 14; i++) cam.show({ ...from, h: [0.2 * Math.sin(i / 2), 0] });
+  for (let i = 0; i < 3; i++) { cam.rep(from, end, 2000); cam.stay(from, 200); }
+  assert.deepEqual(cam.out, three("counted"));
+});
+test("lunges filmed from the corner count", () => {
+  for (const view of views) assert.deepEqual(lunges(split, cornered, { view }).out, three("counted"));
+});
+test("lunges with the feet already split, and hardly a pause before starting, count", () => {
+  const apart = { ...stand, k: /** @type {XY} */ ([0.35, 0.72]), a: /** @type {XY} */ ([0.45, 1.5]), k2: /** @type {XY} */ ([-0.35, 0.72]), a2: /** @type {XY} */ ([-0.85, 1.1]), h: /** @type {XY} */ ([0, 0.05]) };
+  const low = { ...lunged, h: /** @type {XY} */ ([0, 0.5]), s: /** @type {XY} */ ([0, -0.5]), k: /** @type {XY} */ ([0.6, 0.75]), a: /** @type {XY} */ ([0.45, 1.5]), k2: /** @type {XY} */ ([-0.2, 1.2]), a2: /** @type {XY} */ ([-0.85, 1.1]) };
+  assert.deepEqual(lunges(apart, low, { settle: 350, rest: 100, ms: 1300 }).out, three("counted"));
+});
+test("a deep, slightly uneven squat is not a lunge", () => {
+  const low = { ...split, s: /** @type {XY} */ ([0.2, -0.1]), h: /** @type {XY} */ ([-0.2, 0.9]), k: /** @type {XY} */ ([0.5, 0.8]), k2: /** @type {XY} */ ([0.35, 1.0]), a2: /** @type {XY} */ ([0.1, 1.45]) };
+  assert.deepEqual(lunges(split, low).out, []);
+});
+test("a lunge that can't be judged says why: head on, or with a leg out of sight", () => {
+  const from = { ...split }, sunk = { ...split, s: /** @type {XY} */ ([0, -0.72]), h: /** @type {XY} */ ([0, 0.28]), k: /** @type {XY} */ ([0.05, 0.94]) };
+  const facing = (/** @type {Figure} */ f) => { const p = points(f); p[12] = { ...p[11], x: p[11].x + 0.08 }; p[24] = { ...p[23], x: p[23].x + 0.04 }; return p; };
+  const c = repCounter("lunge"); let t = 0;
+  for (; t < 1000; t += 33) c.see(facing(from), t, 4 / 3);
+  assert.equal(c.trouble, null);
+  for (; t < 1500; t += 33) c.see(facing(sunk), t, 4 / 3);
+  assert.equal(c.trouble, "side");
+  const cam = camera("lunge"), hide = { hide: [26, 28] }; // the far leg
+  cam.stay(split, 1200, hide); cam.rep(split, lunged, 2000, 1, hide); cam.stay(split, 300, hide);
+  assert.equal(cam.c.counted, 0);
+  assert.equal(cam.c.trouble, "body");
 });
 test("says too short at once, and which way to go", () => {
   const { from, to: end } = MOVES.curl, cam = camera("curl");
