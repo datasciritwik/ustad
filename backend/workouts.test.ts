@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { workouts } from "./workouts.ts";
+import { EXERCISES } from "../frontend/exercises.js";
 
 // The real SQL and the real tables, on SQLite, which is what D1 is.
 const base = () => {
@@ -19,15 +20,15 @@ const set = (user: string, n: number, counted: number, refused = 0) => ({ user, 
 
 test("remembers your last workout, and never someone else's", async () => {
   const env = base();
-  assert.deepEqual(await (await send(env, set(ME, 1, 5, 2))).json(), { last: null });
-  assert.deepEqual(await (await send(env, set(YOU, 2, 50), { now: 1e12 + 1e5 })).json(), { last: null });
+  assert.deepEqual(await (await send(env, set(ME, 1, 5, 2))).json(), { last: null, best: null });
+  assert.deepEqual(await (await send(env, set(YOU, 2, 50), { now: 1e12 + 1e5 })).json(), { last: null, best: null });
   const { last } = await (await send(env, set(ME, 3, 8), { now: 1e12 + 2e5 })).json() as any;
   assert.equal(last.counted, 5); assert.equal(last.refused, 2);
   assert.equal(((await (await send(env, set(ME, 4, 1), { now: 1e12 + 3e5 })).json()) as any).last.counted, 8);
 });
 test("the same workout sent twice is saved once", async () => {
   const env = base();
-  await send(env, set(ME, 1, 5)); assert.deepEqual(await (await send(env, set(ME, 1, 5))).json(), { last: null });
+  await send(env, set(ME, 1, 5)); assert.deepEqual(await (await send(env, set(ME, 1, 5))).json(), { last: null, best: null });
   assert.equal((env.db.prepare("SELECT count(*) n FROM workouts").get() as any).n, 1);
 });
 test("keeps a hash, not your phone's number", async () => {
@@ -47,4 +48,25 @@ test("refuses other sites, nonsense and empty workouts", async () => {
   assert.equal((await send({}, set(ME, 1, 5))).status, 503);
   assert.equal((await send({ ...env, SAVE_LIMIT: { limit: async () => ({ success: false }) } }, set(ME, 1, 5))).status, 429);
   assert.equal((env.db.prepare("SELECT count(*) n FROM workouts").get() as any).n, 0);
+});
+
+test("saves any of the twenty exercises", async () => {
+  const env = base();
+  let n = 0;
+  for (const exercise of Object.keys(EXERCISES)) assert.equal((await send(env, { ...set(ME, ++n, 5), exercise })).status, 200, exercise);
+  assert.equal(n, 20);
+});
+test("answers your last and your best for that exercise, without this one", async () => {
+  const env = base();
+  const go = async (n: number, counted: number, exercise = "squat", user = ME) => (await send(env, { ...set(user, n, counted), exercise }, { now: 1e12 + n * 1e5 })).json() as any;
+  await go(1, 12); await go(2, 7); await go(3, 90, "plank"); await go(4, 500, "squat", YOU);
+  const now = await go(5, 30);
+  assert.equal(now.last.counted, 7); assert.equal(now.best, 12);
+  assert.equal((await go(5, 30)).best, 12, "sent twice");
+  assert.equal((await go(6, 1, "curl")).best, null);
+});
+test("refuses keys and numbers that aren't real", async () => {
+  const env = base();
+  for (const exercise of ["__proto__", "constructor", "toString", ["squat"], 1, null, ""]) assert.equal((await send(env, { ...set(ME, 1, 5), exercise })).status, 400, JSON.stringify(exercise));
+  for (const bad of [{ counted: "5" }, { counted: null }, { counted: 1e308 }, { refused: -1 }, { seconds: 1e9 }]) assert.equal((await send(env, { ...set(ME, 1, 5), ...bad })).status, 400, JSON.stringify(bad));
 });

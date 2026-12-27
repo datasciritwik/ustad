@@ -3,8 +3,9 @@
 import { LANGUAGES } from "../frontend/lines.js";
 import type { Env } from "./index.ts";
 import { DEFAULT_MIND, EARS, MINDS, MODEL, MOODS, SPEAKER, muse, type Message } from "./sarvam.ts";
-import { HELP, NOTES, URGENT, numbers, order, rules, type Order, type Song } from "./talk.ts";
+import { HELP, NOTES, PACED_NOTE, URGENT, numbers, order, rules, type Order, type Plan, type Song } from "./talk.ts";
 import { SONGS } from "../frontend/songs.js";
+import { EXERCISES, RANGE } from "../frontend/exercises.js";
 
 export const SILENCE = 200; // ms of quiet before Saaras says you've stopped
 const HOLD = 300; // ms more before he opens his mouth, in case you only paused
@@ -140,7 +141,10 @@ type Turn = {
   stop: AbortController; endAt: number; times: Record<string, number>; past?: Exchange;
   song: string; ordered: boolean; note: boolean; before: string; heard: string; held: [string, boolean][]; // a guess isn't voiced until the transcript agrees
 };
-type FromBrowser = { type?: string; turn?: number; ms?: number; kind?: string; counted?: number; refused?: number; lasts?: number; said?: string; id?: string; playing?: boolean; at?: number; length?: number };
+type FromBrowser = { type?: string; turn?: number; ms?: number; kind?: string; counted?: number; refused?: number; lasts?: number; said?: string; id?: string; playing?: boolean; at?: number; length?: number; set?: unknown; sets?: unknown; target?: unknown; state?: unknown; done?: unknown };
+
+/** A number from the page, made whole and kept in range. Anything else is nothing. */
+const within = (n: unknown, [low, high]: number[]) => (typeof n === "number" && Number.isFinite(n) ? Math.min(high, Math.max(low, Math.round(n))) : null);
 
 export class Call {
   line: Line; lang: string; now: () => number;
@@ -154,9 +158,16 @@ export class Call {
   carry = ""; // words he never answered, because you carried on talking
   reps: { counted: number; refused: number; short: boolean } | null = null; // the latest from the camera, if any
   repAt = -Infinity; // when the last squat finished
+  ex: string; // which exercise, always one of ours
+  plan: Plan | undefined; // where the workout is, if the page says
   shout = { said: "", until: 0 }; // a recorded line the phone played by itself
 
-  constructor(line: Line, lang: string, now: () => number = Date.now) { this.line = line; this.lang = lang; this.now = now; }
+  constructor(line: Line, lang: string, now: () => number = Date.now, ex = "squat") {
+    this.line = line; this.lang = lang; this.now = now;
+    this.ex = Object.hasOwn(EXERCISES, ex) ? ex : "squat";
+  }
+
+  private get paced() { return !EXERCISES[this.ex].sees; }
 
   async start() {
     this.began = this.active = this.now();
@@ -198,7 +209,9 @@ export class Call {
       const song = SONGS.find((s) => s.id === m.id), sec = (n: unknown) => (typeof n === "number" && n >= 0 && n < 36_000 ? n : 0);
       return void (this.song = song && { title: song.title, by: song.by, playing: m.playing === true, at: sec(m.at), length: sec(m.length), since: this.now() }); // only from our own list, so a page can't put words in the prompt
     }
+    if (m.type === "plan") return this.follow(m);
     if (m.type === "rep") { // facts for his next reply. A rep never makes him talk by itself.
+      if (this.paced) return; // nothing is watching, whatever the page says
       const count = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 999;
       if (["counted", "refused", "short"].includes(m.kind!) && count(m.counted) && count(m.refused)) {
         if (this.reps) this.repAt = this.active = this.now(); // the first one only says the camera is on
@@ -208,9 +221,10 @@ export class Call {
     }
     if (m.type === "quiet") { // you stopped moving and talking: he checks on you, but not forever
       const now = this.now();
-      if (!Object.hasOwn(NOTES, m.kind!) || this.turn || this.uttering || !this.ready || this.notes >= 12 || now - this.notedAt < 10_000) return;
+      if (this.plan && this.plan.state !== "set") return; // resting or paused: quiet is fine
+      if (!Object.hasOwn(NOTES, m.kind!) || (this.paced && m.kind !== "still") || this.turn || this.uttering || !this.ready || this.notes >= 12 || now - this.notedAt < 10_000) return;
       this.notes++; this.notedAt = now;
-      return this.begin(NOTES[m.kind as keyof typeof NOTES], false, true);
+      return this.begin(this.paced ? PACED_NOTE : NOTES[m.kind as keyof typeof NOTES], false, true);
     }
     const turn = [this.turn, this.old].find((t) => t && t.id === m.turn);
     const ms = typeof m.ms === "number" && m.ms >= 0 ? m.ms : null;
@@ -224,6 +238,21 @@ export class Call {
       this.shout = { said: String(m.said ?? "").slice(0, 120), until: this.now() + lasts };
       if (turn && turn === this.turn && turn.released) this.interrupt();
     }
+  }
+
+  /** The workout moved on. Like a rep, only facts for his next reply. */
+  private follow(m: FromBrowser) {
+    const state = m.state, sets = within(m.sets, RANGE.sets), set = within(m.set, [1, sets ?? 1]), done = within(m.done, [0, 999]);
+    const target = within(m.target, EXERCISES[this.ex].holds ? RANGE.seconds : RANGE.reps);
+    if ((state !== "set" && state !== "rest" && state !== "pause") || sets === null || set === null || target === null || done === null) return;
+    const was = this.plan;
+    this.plan = { set, sets, target, state, done };
+    if (was && JSON.stringify(was) !== JSON.stringify(this.plan)) {
+      this.active = this.now();
+      if (this.paced && state === "set" && done > was.done) this.repAt = this.now(); // counting aloud isn't for him
+    }
+    // A nudge still on its way would tell a resting person they've stopped.
+    if (state !== "set" && this.turn?.note && !this.turn.released) { this.drop(); this.carry = ""; this.state("listening"); }
   }
 
   fromEars(m: { event?: string; text?: string; is_fatal?: boolean }) {
@@ -322,9 +351,9 @@ export class Call {
     try {
       if (URGENT.test(t.user)) cut.help = true;
       else {
-        const messages: Message[] = [{ role: "system", content: rules(this.lang, !!this.reps) }];
+        const messages: Message[] = [{ role: "system", content: rules(this.lang, !!this.reps, this.ex, !!this.plan) }];
         for (const h of this.history.slice(-KEEP)) messages.push({ role: "user", content: h.user }, { role: "assistant", content: `${h.did ? `SONG:${h.did}; ` : ""}${h.said}`.trim() || "…" });
-        messages.push({ role: "user", content: this.reps ? `${t.user}\n${numbers(this.reps, this.where())}` : t.user }); // what changes goes last, so Sarvam can reuse the rest
+        messages.push({ role: "user", content: this.reps || this.plan || this.paced ? `${t.user}\n${numbers(this.reps, this.where(), this.plan, this.ex)}` : t.user }); // what changes goes last, so Sarvam can reuse the rest
         const enough = new AbortController();
         for await (const delta of this.line.think(messages, AbortSignal.any([t.stop.signal, enough.signal]))) {
           if (stale()) return;
@@ -510,7 +539,7 @@ export class Call {
     const now = this.now(), t = this.turn;
     if (now - this.began >= MAX_MS) return this.end("That's all the talking for now.");
     if (t?.released) this.active = now;
-    if (now - this.active >= (this.reps ? SEEN_IDLE_MS : IDLE_MS)) return this.end("You went quiet, so he hung up.", true);
+    if (now - this.active >= (this.reps || (this.paced && this.plan) ? SEEN_IDLE_MS : IDLE_MS)) return this.end("You went quiet, so he hung up.", true);
     if (this.uttering && now - this.heardAt > 1500 && now - this.loudAt > 500) { this.uttering = false; this.duck(false); } // a cough: no words ever came
     if (t && !t.released) this.release();
     // Nobody told us he finished (lost message, or a voice that went silent): don't stay deaf.
@@ -584,7 +613,7 @@ export async function live(req: Request, url: URL, env: Env, get: typeof fetch =
       if (ears) shut(ears);
       shut(server);
     },
-  }, lang);
+  }, lang, Date.now, url.searchParams.get("ex") ?? undefined);
 
   server.addEventListener("message", (e: MessageEvent) => {
     if (typeof e.data !== "string") return call.mic(e.data);
