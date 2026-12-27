@@ -47,3 +47,14 @@ export const trainerOf = (id) => (typeof id === "string" && Object.hasOwn(TRAINE
  * @typedef {{ type: "start", trainer: TrainerId, answers?: Record<string, number>, user?: string, resume?: Memory }} Start
  */
 /** Sent as their first sound goes out. @typedef {{ type: "floor", who: TrainerId, from: TrainerId, how: How, why: Why }} Floor */
+
+// ---- Their own shouts, in Hindi. Other languages use the lines in lines.js. ----
+/** @typedef {{ half: string, idle: string, short: string, shown: { half: string, idle: string } }} Shouts */
+/** @type {Partial<Record<TrainerId, Shouts>>} */
+const HINDI = {
+  fauji: { half: "रेप कैंसल! आधा था। दोबारा!", idle: "जवान! खड़े क्यों हो? पोज़ीशन! नीचे!", short: "और नीचे!", shown: { half: "Rep cancel. Aadha tha.", idle: "Khade kyun ho? Neeche!" } },
+  mummy: { half: "आधा काम? फिर से करो, बेटा।", idle: "बेटा, खड़े खड़े क्या सोच रहे हो? चलो, नीचे।", short: "थोड़ा और, बेटा!", shown: { half: "Aadha kaam? Phir se, beta.", idle: "Kya soch rahe ho? Chalo, neeche." } },
+  yaar: { half: "ये रेप था या ट्रेलर? फिर से!", idle: "भाई, बफ़रिंग हो रही है क्या? चल, नीचे!", short: "थोड़ा और!", shown: { half: "Yeh rep tha ya trailer?", idle: "Buffering ho rahi hai? Neeche!" } },
+};
+/** What this trainer shouts, or nothing if they have no lines of their own in this language. @param {string} lang @param {TrainerId} who @returns {Shouts | undefined} */
+export const shoutsOf = (lang, who) => (lang === "hi" ? HINDI[who] : undefined);

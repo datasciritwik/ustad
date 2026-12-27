@@ -1,9 +1,9 @@
 // Records Ustad's lines into frontend/voice, using Bulbul: `npm run voices`, or `npm run voices ta bn` for some languages.
-// Name a trainer to record the same lines in their voice, into frontend/voice/<language>/<trainer>: `npm run voices hi mummy yaar`. Without a name, only Ustad.
+// Name a trainer to record their own lines, or his where they have none, into frontend/voice/<language>/<trainer>: `npm run voices hi mummy yaar`. Without a name, only Ustad.
 // Saved lines play instantly, and visitors never spend Sarvam credit.
 import { mkdir, writeFile } from "node:fs/promises";
 import { LANGUAGES, SPOKEN } from "../frontend/lines.js";
-import { TRAINER_IDS } from "../frontend/trainers.js";
+import { TRAINER_IDS, shoutsOf } from "../frontend/trainers.js";
 import { speak } from "./sarvam.ts";
 
 const key = process.env.SARVAM_API_KEY;
@@ -16,7 +16,7 @@ for (const [code, lines] of Object.entries(LANGUAGES)) {
   for (const id of who.length ? who : TRAINER_IDS.slice(0, 1)) {
     const folder = new URL(`../frontend/voice/${code}/${id === "ustad" ? "" : `${id}/`}`, import.meta.url);
     await mkdir(folder, { recursive: true });
-    await Promise.all(SPOKEN.map(async (name) => writeFile(new URL(`${name}.mp3`, folder), await speak(lines[name], key, fetch, `${code}-IN`, "usual", id))));
+    await Promise.all(SPOKEN.map(async (name) => writeFile(new URL(`${name}.mp3`, folder), await speak((shoutsOf(code, id) ?? lines)[name], key, fetch, `${code}-IN`, "usual", id))));
     console.log(`${lines.name}, ${id}`);
   }
 }
