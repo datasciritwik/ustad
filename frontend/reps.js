@@ -12,6 +12,7 @@ export const LIMITS = {
   half: 0.5, // got this far but not all the way: refused. Less is just fidgeting
   again: 0.4, // came back this far and set off again: judge the last one, for people who never quite finish
   hold: 700, // ms still in the start position before anything can count
+  planted: 300, // ms, instead, where hands on the floor and straight arms already say it. Nobody rests longer between push-ups
   still: 0.15, // of a torso: moving more than this while settling starts the wait again
   away: 500, // ms out of position before the rep is thrown away
   blind: 180, // ms without a picture, because the device froze
@@ -25,7 +26,7 @@ export const LIMITS = {
 /** @typedef {"side" | "front" | "any"} View */
 /** @typedef {"down" | "up" | "knees"} Way */
 /** @typedef {[number, number]} XY */
-/** @typedef {{ sy: number, wy: number, hy: number, wr: number, high: number, elev: number, apartX: number }} Base  how you stood at the start */
+/** @typedef {{ sy: number, wx: number, wy: number, hy: number, wr: number, high: number, elev: number, apartX: number }} Base  how you stood at the start */
 /**
  * One side of the body, measured. Angles in degrees, lengths in torsos. Joints that can't be seen give null.
  * @typedef {Base & { len: number, at: XY, hips: XY, tilt: number, elb: number | null, hip: number | null, kne: number | null,
@@ -37,12 +38,13 @@ export const LIMITS = {
  * @property {View} view
  * @property {Way} go
  * @property {string} need  joints that must be seen: s shoulder, e elbow, w wrist, h hip, k knee, a ankle
- * @property {(m: Body) => boolean} pose  the position that must hold all the way through
+ * @property {(m: Body, b: Base | null) => boolean} pose  the position that must hold all the way through. `b` is how you started, once you have
  * @property {(m: Body) => boolean} [start]  anything more the start position needs
  * @property {(m: Body, b: Base) => number} [at]  how far along: 0 at the start, 1 far enough
  * @property {boolean} [both]  each side counts on its own (alternate curls, climbers)
  * @property {boolean} [atTop]  counts on arriving, not on coming back (deadlift)
  * @property {boolean} [legs]  the two sides are the legs, so the arms only need judging once
+ * @property {boolean} [planted]  only the hands must be still at the start, and not for long: people shuffle their feet, then go
  * @property {number} [fastest]
  * @property {number} [faint]  how sure the model must be about an elbow or wrist, when the usual half is too much
  */
@@ -60,6 +62,16 @@ const flat = (/** @type {Body} */ m) => m.tilt >= 55 && m.tilt <= 125;
 const standing = (/** @type {Body} */ m) => ifSeen(m.hipUp, (v) => v > 0.5);
 /** Face down on hands or feet, the hands under the shoulders. */
 const pushing = (/** @type {Body} */ m) => flat(m) && m.wr < -0.1 && ifSeen(m.kne, (v) => v > 135);
+/** The body points at the phone: the torso looks short beside the arms, and its angle on the picture means nothing. */
+const endOn = (/** @type {Body} */ m) => m.wr < -1.3;
+/**
+ * Hands on the floor with the body stretched out behind them, seen from any side. On the knees is fine, on all fours isn't.
+ * The back looks level from the side only. From elsewhere, the hands are as low as the feet, which nobody standing straight can do.
+ * Once you have started, hands that stay where they were are enough: from the front, your head hides your hips at the bottom.
+ * @returns {boolean} */
+const handsDown = (/** @type {Body} */ m, /** @type {Base | null} */ b) =>
+  !!(b && m.wr < 0.3 && Math.hypot(m.wx - b.wx, m.wy - b.wy) < 0.35 * Math.abs(b.wy - b.sy))
+  || (m.wr < -0.1 && (flat(m) || (m.floor === null ? endOn(m) : m.floor < 0.6)) && (endOn(m) || ifSeen(m.hip, (v) => v > 120)));
 /** How far the shoulders have travelled toward or away from the hands: 0 none, 1 all the way there. */
 const travel = (/** @type {Body} */ m, /** @type {Base} */ b) => {
   const reach = Math.abs(b.wy - b.sy);
@@ -79,10 +91,12 @@ const quiet = (/** @type {Body} */ m, /** @type {Base} */ b, /** @type {number} 
 /** @type {Record<string, Move>} */
 const MOVES = {
   "push-up": {
-    view: "side", go: "down", need: "sewh",
-    pose: (m) => pushing(m) && ifSeen(m.hip, (v) => v > 130),
+    view: "side", go: "down", need: "sewh", planted: true,
+    pose: handsDown,
     start: (m) => m.wr < -0.6,
-    at: (m, b) => hands(m, b, least(part(m.elb, 150, 95), part(travel(m, b), 0, 0.42))),
+    // The shoulders' travel says how deep: 0.35 is elbows at about 100 degrees, after smoothing. The elbow only has to bend,
+    // because the model reads it 20 or 30 degrees too straight on ordinary people filmed from the side.
+    at: (m, b) => hands(m, b, least(part(m.elb, 150, 130), part(travel(m, b), 0, 0.35))),
   },
   dip: {
     view: "side", go: "down", need: "sewh",
@@ -184,6 +198,8 @@ const MOVES = {
   },
 };
 
+MOVES["weighted-lunge"] = MOVES.lunge;
+
 /** @type {Record<string, View>} */
 export const VIEW = { squat: "any", "barbell-squat": "any", ...Object.fromEntries(Object.entries(MOVES).map(([k, m]) => [k, m.view])) };
 /** @type {Record<string, Way>} */
@@ -220,7 +236,7 @@ function measure(points, side, need, aspect, faint = 0.5) {
   return {
     seen: [...need].reduce((n, c) => n + (points[ids[/** @type {keyof typeof ids} */ (c)]]?.visibility ?? 1), 0) / need.length,
     len, at: s, hips: h,
-    sy: s[1], hy: h[1], wy: w?.[1] ?? s[1],
+    sy: s[1], hy: h[1], wx: w?.[0] ?? s[0], wy: w?.[1] ?? s[1],
     wr: w ? (s[1] - w[1]) / len : 0,
     high: low > 0 ? low - h[1] : len,
     elev: ear ? (lift(s) + lift(ear)) / 2 : lift(s),
@@ -328,7 +344,7 @@ export function repCounter(key) {
   /** Burpee: stand, get flat with the hands down, stand up again. @param {Body} m @param {number} now @param {boolean} froze @returns {Rep | null} */
   const burpee = (m, now, froze) => {
     const c = channels[0], down = pushing(m) && ifSeen(m.hip, (v) => v > 135);
-    const stood = move.pose(m);
+    const stood = move.pose(m, null);
     // Hands near the feet's height, or flat: you have started going down.
     const low = down || has(m.floor, (v) => v < 0.35 && m.wr < -0.3);
     if (c.rep && froze) c.rep.blind = true;
@@ -349,17 +365,18 @@ export function repCounter(key) {
   /** Waits for the start position to be held still. @param {Body[]} seen @param {number} now */
   const settle = (seen, now) => {
     const moved = (/** @type {XY} */ a, /** @type {XY} */ b) => gap(a, b) > LIMITS.still * seen[0].len;
-    const ok = seen[move.legs ? "some" : "every"]((m) => move.pose(m) && (move.start?.(m) ?? true))
+    const spots = (/** @type {Body} */ m) => /** @type {{ at: XY, hips: XY }} */ (move.planted ? { at: [m.wx, m.wy], hips: [m.wx, m.wy] } : m);
+    const ok = seen[move.legs ? "some" : "every"]((m) => move.pose(m, null) && (move.start?.(m) ?? true))
       && seen.every((m) => !move.at || move.at(m, m) <= LIMITS.begin);
     if (!ok) { settling = []; return false; }
-    if (settling.length !== seen.length || seen.some((m, i) => moved(m.at, settling[i].at) || moved(m.hips, settling[i].hips)))
-      settling = seen.map((m) => ({ from: now, at: m.at, hips: m.hips, sum: { sy: 0, wy: 0, hy: 0, wr: 0, high: 0, elev: 0, apartX: 0 }, n: 0 }));
+    if (settling.length !== seen.length || seen.some((m, i) => moved(spots(m).at, settling[i].at) || moved(spots(m).hips, settling[i].hips)))
+      settling = seen.map((m) => ({ from: now, at: spots(m).at, hips: spots(m).hips, sum: { sy: 0, wx: 0, wy: 0, hy: 0, wr: 0, high: 0, elev: 0, apartX: 0 }, n: 0 }));
     for (const [i, m] of seen.entries()) {
       const s = settling[i];
       for (const k of /** @type {(keyof Base)[]} */ (Object.keys(s.sum))) s.sum[k] += m[k];
       s.n++;
     }
-    if (now - settling[0].from < LIMITS.hold) return true;
+    if (now - settling[0].from < (move.planted ? LIMITS.planted : LIMITS.hold)) return true;
     channels = settling.map(({ sum, n }) => ({ ...channel(), base: /** @type {Base} */ (Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v / n]))) }));
     ready = true;
     settling = [];
@@ -388,7 +405,7 @@ export function repCounter(key) {
     const wrongPose = () => (move.view === "side" && m.wide > 0.8 ? "side" : "pose");
 
     // Burpees leave the standing position on purpose, so only the start is checked against it.
-    const inPlace = key === "burpee" ? true : seen.some((s) => move.pose(s));
+    const inPlace = key === "burpee" ? true : seen.some((s, i) => move.pose(s, ready ? channels[i]?.base ?? null : null));
     if (!inPlace) {
       trouble = wrongPose();
       settling = [];
@@ -415,7 +432,7 @@ export function repCounter(key) {
     const smooth = 1 - Math.exp(-since / 35);
     for (const [i, s] of seen.entries()) {
       const c = channels[i];
-      if (!c?.base || !move.at || !(move.legs || move.pose(s))) continue;
+      if (!c?.base || !move.at || !(move.legs || move.pose(s, c.base))) continue;
       const to = move.at(s, c.base), p = to === NOT_IT || froze || !since ? to : c.p + (to - c.p) * smooth;
       rep = follow(c, p, now, froze) ?? rep;
       if (!ready) break;

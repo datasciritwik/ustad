@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { EXERCISES } from "./exercises.js";
 import { GO, VIEW, repCounter } from "./reps.js";
 
 // Stick figures, in torso lengths, filmed by a pretend phone. No video, no real people.
@@ -133,13 +134,16 @@ test("plank: time runs only while the position is good", () => {
   assert.deepEqual(cam.out, []);
 });
 test("nothing counts until the start position has been held still", () => {
-  const { from, to: end } = MOVES["push-up"], cam = camera("push-up");
-  cam.stay(from, 400);
-  assert.equal(cam.c.ready, false);
-  assert.equal(cam.c.trouble, "still");
-  cam.stay(from, 500);
-  assert.equal(cam.c.ready, true);
-  assert.equal(cam.c.trouble, null);
+  const { from, to: end } = MOVES["push-up"];
+  for (const [key, early, late] of /** @type {[string, number, number][]} */ ([["curl", 500, 400], ["push-up", 200, 200]])) {
+    const cam = camera(key);
+    cam.stay(MOVES[key].from, early);
+    assert.equal(cam.c.ready, false);
+    assert.equal(cam.c.trouble, "still");
+    cam.stay(MOVES[key].from, late);
+    assert.equal(cam.c.ready, true);
+    assert.equal(cam.c.trouble, null);
+  }
   // Starting at the bottom, or never stopping: no start, so no rep.
   const low = camera("push-up"); low.stay(end, 2000); low.move(end, from, 1000);
   assert.deepEqual(low.out, []);
@@ -223,6 +227,52 @@ test("the side you started on is kept through the rep, even if the other starts 
     cam.stay(from, 400);
   }
   assert.deepEqual(cam.out, three("counted"));
+});
+// Where the model put a real person's shoulders, elbows, hands, hips, knees and feet (left, right) with the phone on the
+// floor in front of him: arms straight, then right down. Rounded; the last number is how sure it was.
+const FRONT = [
+  [[0.57, 0.28, 1], [0.39, 0.27, 1], [0.59, 0.53, 1], [0.36, 0.54, 1], [0.6, 0.81, 1], [0.35, 0.8, 1], [0.52, 0.51, 1], [0.44, 0.5, 1], [0.52, 0.64, 0.3], [0.44, 0.6, 0.2], [0.52, 0.65, 0.1], [0.45, 0.62, 0.1]],
+  [[0.56, 0.68, 1], [0.4, 0.66, 1], [0.63, 0.66, 1], [0.33, 0.61, 1], [0.6, 0.82, 1], [0.35, 0.81, 1], [0.52, 0.74, 1], [0.43, 0.71, 1], [0.51, 0.72, 0.1], [0.43, 0.7, 0.1], [0.5, 0.7, 0.1], [0.43, 0.68, 0]],
+];
+test("push-ups count with the phone in front of you, where the body looks upright", () => {
+  for (const [top, n] of [[1, 5], [0.45, 0]]) for (const fps of [30, 12]) {
+    const c = repCounter("push-up");
+    for (let t = 0; t < 9000; t += 1000 / fps) {
+      const p = t < 1000 || t > 8500 ? 0 : (top * (1 - Math.cos((2 * Math.PI * (t - 1000)) / 1500))) / 2;
+      const body = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0 }));
+      [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].forEach((id, i) => {
+        const [a, b] = [FRONT[0][i], FRONT[1][i]];
+        body[id] = { x: a[0] + (b[0] - a[0]) * p, y: a[1] + (b[1] - a[1]) * p, visibility: a[2] };
+      });
+      c.see(body, t, 16 / 9);
+    }
+    assert.equal(c.counted, n, `${top} at ${fps}: ${c.legs}`);
+  }
+});
+test("push-ups on the knees count, being on all fours isn't the start of one", () => {
+  const kneel = (/** @type {Figure} */ f) => ({ ...f, a: /** @type {XY} */ ([1.2, -0.6]) });
+  const cam = camera("push-up"), { from, to: end } = MOVES["push-up"];
+  cam.stay(kneel(from), 1000);
+  for (let i = 0; i < 3; i++) cam.rep(kneel(from), kneel(end), 1500);
+  assert.equal(cam.c.counted, 3);
+  const fours = camera("push-up"); fours.stay({ ...prone(0), k: [0.5, 1.1], a: [1.3, 1.14] }, 3000);
+  assert.equal(fours.c.ready, false);
+});
+test("push-ups start while the feet are still shuffling, and need no rest in between", () => {
+  const { from, to: end } = MOVES["push-up"], cam = camera("push-up");
+  for (let i = 0; i < 45; i++) cam.show({ ...from, h: [0.5 + 0.25 * Math.sin(i / 3), 0.05] });
+  for (let i = 0; i < 4; i++) cam.rep(from, end, 1300);
+  cam.stay(from, 300);
+  assert.equal(cam.c.counted, 4);
+});
+test("an ordinary push-up, elbows to about 90 degrees, counts", () => {
+  const { from } = MOVES["push-up"], cam = camera("push-up"), low = prone(0.45); // shoulders 4/10 of the way down, elbows about 95
+  cam.stay(from, 1000);
+  for (let i = 0; i < 3; i++) { cam.rep(from, low, 1600); cam.stay(from, 300); }
+  assert.deepEqual(cam.out, three("counted"));
+});
+test("every exercise in the app has a counter", () => {
+  for (const key of Object.keys(EXERCISES)) { assert.equal(repCounter(key).ready, false, key); assert.ok(VIEW[key] && GO[key], key); }
 });
 test("bending the elbows without the body coming down is not a push-up", () => {
   const { from } = MOVES["push-up"], cam = camera("push-up");
