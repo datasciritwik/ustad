@@ -135,7 +135,7 @@ test("plank: time runs only while the position is good", () => {
 });
 test("nothing counts until the start position has been held still", () => {
   const { from, to: end } = MOVES["push-up"];
-  for (const [key, early, late] of /** @type {[string, number, number][]} */ ([["curl", 500, 400], ["push-up", 200, 200]])) {
+  for (const [key, early, late] of /** @type {[string, number, number][]} */ ([["curl", 400, 300], ["push-up", 200, 200]])) {
     const cam = camera(key);
     cam.stay(MOVES[key].from, early);
     assert.equal(cam.c.ready, false);
@@ -511,4 +511,62 @@ test("every exercise says how to film it and which way it goes", () => {
     assert.ok(["down", "up", "knees"].includes(GO[key]), key);
     assert.equal(repCounter(key).ready, false);
   }
+});
+
+// Seen on film: people between sets, and people who row the way people do.
+test("curls: arms flicked up, or a hand kept at your face, are not curls", () => {
+  const { from, to: end } = MOVES.curl;
+  const flick = camera("curl"); flick.stay(from, 1200); flick.rep(from, end, 640); flick.stay(from, 1000);
+  assert.equal(flick.c.counted, 0);
+  const phone = camera("curl"); phone.stay(from, 1200); phone.move(from, end, 500); phone.stay(end, 4000); phone.move(end, from, 500); phone.stay(from, 1000);
+  assert.equal(phone.c.counted, 0);
+});
+test("curls: hands together in front of you, at your watch, are not a curl", () => {
+  const front = (/** @type {number} */ apart, /** @type {number} */ y, /** @type {number} */ out) => { // from the front, shoulders 0.6 wide
+    const body = points(stand);
+    for (const [i, x, v] of /** @type {[number, number, number][]} */ ([[11, 0.3, -1], [12, -0.3, -1], [13, 0.3 + out, -0.5], [14, -0.3 - out, -0.5], [15, apart / 2, y], [16, -apart / 2, y], [23, 0.2, 0], [24, -0.2, 0], [25, 0.2, 0.8], [26, -0.2, 0.8], [27, 0.2, 1.6], [28, -0.2, 1.6]]))
+      body[i] = { x: 0.5 + (x * 0.16) / (4 / 3), y: 0.5 + v * 0.16, visibility: 0.99 };
+    return body;
+  };
+  const go = (/** @type {number} */ apart) => {
+    const c = repCounter("curl"); let now = 0;
+    const show = (/** @type {number} */ t) => { c.see(front(0.66 + (apart - 0.66) * t, -0.05 - 0.72 * t, 0.05 + 0.1 * t), now, 4 / 3); now += 33; };
+    for (let i = 0; i < 40; i++) show(0);
+    for (let i = 0; i <= 40; i++) show((1 - Math.cos((i / 40) * 2 * Math.PI)) / 2);
+    for (let i = 0; i < 20; i++) show(0);
+    return c.counted;
+  };
+  assert.equal(go(0.6), 1); // the same thing with the hands at the shoulders is one
+  assert.equal(go(0.15), 0);
+});
+test("curls: an arm that was hidden when you started still counts", () => {
+  const { from, to: end } = MOVES.curl, right = { ...from, e2: end.e, w2: end.w }, cam = camera("curl");
+  cam.stay(from, 1200, { hide: [14, 16] }); cam.stay(from, 300);
+  for (let i = 0; i < 3; i++) { cam.rep(from, right, 1500); cam.stay(from, 300); }
+  assert.equal(cam.c.counted, 3);
+});
+test("pushdown: hands dropped and left hanging are not one, and neither is a row", () => {
+  const { from, to: end } = MOVES.pushdown, cam = camera("pushdown");
+  cam.stay(from, 1200); cam.move(from, end, 500); cam.stay(end, 4000); cam.move(end, from, 500); cam.stay(from, 1000);
+  assert.equal(cam.c.counted, 0);
+  const quick = camera("pushdown"); quick.stay(from, 300);
+  for (let i = 0; i < 3; i++) { quick.move(from, end, 600); quick.move(end, from, 600); }
+  quick.stay(from, 300);
+  assert.equal(quick.c.counted, 3); // nobody rests at the top
+});
+test("rows: the weights hang for a moment only, with the arms not quite straight, and never in quite the same place", () => {
+  const { from, to: end } = MOVES.row, loose = lerp(from, end, 0.3), cam = camera("row");
+  cam.stay(from, 300);
+  cam.move(from, end, 500);
+  for (let i = 0; i < 4; i++) { cam.move(end, loose, 500); cam.move(loose, end, 500); }
+  cam.move(end, from, 700); cam.stay(from, 300);
+  assert.equal(cam.c.counted, 5);
+});
+test("deadlift: getting up from the floor or out of a lunge is not one", () => {
+  const cam = camera("deadlift"), low = { ...prone(0.2), s: /** @type {XY} */ ([-0.4, -0.35]), k: /** @type {XY} */ ([1.1, 0.5]), a: /** @type {XY} */ ([1.7, 0.9]) }, down = reach(low, [-0.4, 0.75]);
+  cam.stay(down, 1500);
+  assert.equal(cam.c.ready, false);
+  const lunge = camera("deadlift"), bent = { ...reach(hinged, [0.74, 1.14]), k2: /** @type {XY} */ ([0.2, 1.25]) };
+  lunge.stay(bent, 1500);
+  assert.equal(lunge.c.ready, false);
 });
