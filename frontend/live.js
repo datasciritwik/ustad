@@ -44,9 +44,9 @@ export function speaker(sound, rate = 24000) {
 export const onset = (buffer) => Math.max(0, buffer.getChannelData(0).findIndex((v) => Math.abs(v) > 0.02)) / buffer.sampleRate;
 
 /**
- * @param {{ sound: AudioContext, mic: MediaStream, lang: string, mind?: string, on: (event: any) => void }} options
+ * @param {{ sound: AudioContext, mic: MediaStream, lang: string, mind?: string, ex?: string, on: (event: any) => void }} options
  */
-export async function call({ sound, mic, lang, mind, on }) {
+export async function call({ sound, mic, lang, mind, ex, on }) {
   /** @type {WebSocket | undefined} */ let line;
   /** @type {AudioBufferSourceNode | undefined} */ let shouting;
   let over = false;
@@ -63,7 +63,7 @@ export async function call({ sound, mic, lang, mind, on }) {
     ears.disconnect(); ears.port.close();
     on({ type: "over", reason, again });
   };
-  const q = new URLSearchParams(mind ? { lang, mind } : { lang });
+  const q = new URLSearchParams({ lang, ...(mind && { mind }), ...(ex && { ex }) });
   line = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live?${q}`);
   line.binaryType = "arraybuffer";
   const send = (/** @type {object} */ m) => { if (line?.readyState === 1) line.send(JSON.stringify(m)); };
@@ -100,6 +100,8 @@ export async function call({ sound, mic, lang, mind, on }) {
     },
     /** The song, and where it is, so he can control it and knows whose words those are. @param {string} id empty when none can play @param {boolean} [playing] @param {number} [at] seconds @param {number} [length] seconds */
     song: (id, playing = false, at = 0, length = 0) => send({ type: "song", id, playing, at: Math.round(at), length: Math.round(length) }),
+    /** Which set this is and how far along. `done` and `target` are for this set. @param {{ set: number, sets: number, target: number, state: "set" | "rest" | "pause", done: number }} now */
+    plan: (now) => send({ type: "plan", ...now }),
     /** Something he may react to. @param {"still" | "gone" | "streak" | "halves" | "slowing"} kind */
     quiet: (kind) => send({ type: "quiet", kind }),
     /** What the camera just saw. Only facts for his next reply. @param {"counted" | "refused" | "short"} kind @param {number} counted @param {number} refused */

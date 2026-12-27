@@ -44,9 +44,58 @@ nav { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 22px;
 .lg [aria-pressed="true"] { background: #0d0c0c; border-color: #0d0c0c; color: #fff; }
 .lg button:first-child { grid-column: 1 / -1; }
 .para { padding: 5px 0; line-height: 1.3; }
-.nums { display: flex; gap: 40px; font-weight: 750; }
+.nums { display: flex; flex-wrap: wrap; column-gap: 32px; row-gap: 4px; font-weight: 750; }
 .nums b { display: block; font-size: min(76px, 11vh); font-weight: 900; font-stretch: 112%; line-height: 1; letter-spacing: -.05em; }
 .nums .no b { opacity: .85; }
+
+/* Big cards, tiles and steppers */
+.bd.fill { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; }
+.fig { display: block; }
+#screen.W .fig { --arm: #f22f1d; }
+.modes { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 12px; }
+.card { display: flex; flex-direction: column; min-height: 0; padding: 14px 20px 16px; border-radius: 26px; background: var(--bg); color: var(--on); text-align: left; }
+.card .fig { flex: 1 1 0; min-height: 0; width: 100%; }
+.card b { font-size: min(38px, 9.4vw); font-weight: 900; font-stretch: 112%; line-height: 1.05; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.card small { font-size: 16px; }
+.tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tab { min-height: 46px; padding: 0 8px; border: 3px solid var(--ln); border-radius: 24px; font-weight: 850; line-height: 1.15; }
+.tab[aria-pressed="true"] { background: #0d0c0c; border-color: #0d0c0c; color: #fff; }
+.ex { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 8px; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 6px 6px 7px; border: 4px solid transparent; border-radius: 18px; background: #f1efed; }
+.tile[aria-pressed="true"] { border-color: #0d0c0c; }
+.tile .fig { flex: 1 1 0; min-height: 0; width: 100%; }
+.tile b { font-size: 14px; font-weight: 850; line-height: 1.1; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.tile i { position: absolute; top: 3px; left: 8px; max-width: 60%; overflow-wrap: anywhere; font-size: 10px; font-style: normal; font-weight: 800; line-height: 1.1; text-align: left; color: #c81e0e; }
+.fa.move { justify-content: center; }
+.fa .fig { width: 100%; height: 100%; }
+.step { display: flex; align-items: center; gap: 8px; min-height: 52px; border-top: 2px solid var(--ln); line-height: 1.2; }
+.step b { flex: 1; overflow-wrap: break-word; }
+.step output { min-width: 2.6em; text-align: center; font-size: 28px; font-weight: 900; font-stretch: 112%; letter-spacing: -.04em; }
+.st { flex: none; width: 46px; min-height: 46px; height: 46px; border-radius: 50%; background: var(--b); color: var(--bt); font-size: 26px; font-weight: 800; line-height: 1; }
+a.li { min-height: 50px; text-decoration: none; }
+.sp, .top > span { text-align: right; }
+.top > span:first-child { text-align: left; }
+
+/* A title that only has to name the page. */
+.on-pick .hd h1 { font-size: min(36px, 8.6vw, 5vh); }
+.on-pick .top, .on-text .top { min-height: 46px; }
+.on-finish h1 { font-size: min(44px, 10vw, 5.6vh); }
+.on-finish .para { padding: 2px 0; }
+.on-finish .nums b { font-size: min(64px, 9vh); }
+.on-finish nav { column-gap: 18px; margin: 0; }
+
+/* The month, and the picture to send. Both sit where his face does. */
+.fa.month { container-type: size; min-height: 190px; padding: 8px 18px; justify-content: center; align-items: center; }
+.cal { --d: min(12cqw, calc(88cqh / (var(--weeks) + 1)), 58px); display: grid; grid-template-columns: repeat(7, var(--d)); grid-auto-rows: var(--d); gap: calc(var(--d) / 12); }
+.cal span { display: grid; place-items: center; }
+.cal .wd { font-size: 13px; font-weight: 750; opacity: .65; }
+.cal .day { border-radius: 50%; font-size: calc(var(--d) * .4); font-weight: 800; }
+.cal .came { background: #0d0c0c; color: #fff; }
+.cal .now { box-shadow: inset 0 0 0 3px #f22f1d; }
+.fa.shot { min-height: 150px; justify-content: center; align-items: center; }
+#card { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+#card:not([src]) { visibility: hidden; }
+#shared:empty { display: none; }
 
 /* The workout. Upright: a stage with two pages, the big words, then his row. Wide: camera on one side, everything else on the other. */
 #workout { position: absolute; inset: 0; display: grid; grid-template: "stage" minmax(0, 1fr) "cue" auto "panel" auto / minmax(0, 1fr); background: var(--bg); color: var(--on); }
@@ -125,6 +174,25 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
   .hd p { margin-top: 4px; font-size: 15px; }
   .para { font-size: 15px; }
   .lg button { min-height: 48px; }
+  .step, .step b { font-size: 16px; }
+  .fa.month { padding-top: 4px; padding-bottom: 4px; }
+  .bd.fill { gap: 6px; padding: 6px 12px 8px; }
+  .on-pick .top { min-height: 44px; }
+  .ex { gap: 6px; }
+  .tile { padding: 3px 4px 4px; border-width: 3px; }
+  .tile b { font-size: 13px; }
+  .on-text .hd h1 { font-size: 30px; }
+  .on-text .para { font-size: 14px; line-height: 1.25; padding: 3px 0; }
+  .on-finish .hd p, .on-finish .para { font-size: 14px; }
+  .on-finish h1 { font-size: 27px; }
+  .on-finish .top { min-height: 40px; font-size: 13px; line-height: 1.15; }
+  .on-finish .nums { column-gap: 18px; font-size: 13px; }
+  .on-finish .nums b { font-size: 36px; }
+  .on-finish .bd { padding-top: 4px; }
+  .on-finish .para { font-size: 13px; line-height: 1.2; padding: 1px 0; }
+  .on-finish .end { padding-top: 4px; padding-bottom: 6px; row-gap: 0; }
+  .on-finish .go { min-height: 50px; font-size: 19px; }
+  .on-finish nav { column-gap: 14px; font-size: 14px; line-height: 1.15; }
 }
 
 /* Wide: his face on one side, the words on the other */
@@ -137,6 +205,10 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
   h1.native:not([lang="en"]) { font-size: min(60px, 5vw, 9vh); }
   .lg { grid-template-columns: repeat(4, 1fr); }
   .lg button:first-child { grid-column: span 2; }
+  .modes { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); }
+  .ex { grid-template-columns: repeat(5, 1fr); }
+  .fa.month { min-height: 0; }
+  #screen:not(.faced) .co .bd.fill { padding-bottom: 14px; }
   #workout { grid-template: "stage music" auto "stage panel" minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 38vw, 520px); }
   video { left: 0; width: 100%; object-fit: contain; transform: scaleX(-1); }
   #pager { grid-area: music; touch-action: auto; }
@@ -174,6 +246,17 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
   .nums b { font-size: 40px; }
   .lg button { min-height: 48px; font-size: 18px; }
   nav { margin-top: 0; font-size: 14px; }
+  div.li { min-height: 40px; }
+  .on-finish h1 { font-size: 28px; }
+  .on-finish .nums b { font-size: 34px; }
+  .on-finish .nums { font-size: 14px; }
+  .on-finish .para { padding: 0; line-height: 1.2; }
+  .step { min-height: 46px; font-size: 15px; }
+  .st { width: 44px; min-height: 44px; height: 44px; }
+  .bd.fill { gap: 6px; padding-top: 4px; }
+  .tab { min-height: 44px; }
+  .card b { font-size: 30px; }
+  .card { padding-top: 6px; padding-bottom: 8px; }
   .strip { padding-top: 2px; padding-bottom: 2px; }
   .ctl { padding-bottom: 6px; }
   #go, #fine { min-height: 48px; }
@@ -188,7 +271,8 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
   #help button { min-height: 48px; }
 }
 @media (min-width: 1000px) and (min-height: 700px) {
-  .li b { font-size: 21px; } .li { min-height: 62px; } .hd p, .para { font-size: 19px; }
+  .li b { font-size: 21px; } .li { min-height: 58px; } .hd p, .para { font-size: 19px; }
+  .step { min-height: 64px; font-size: 21px; } .tile b { font-size: 19px; } .tile i { font-size: 13px; }
   .co { padding: 3vh 4vw 3vh 1vw; }
   .music { grid-template-columns: minmax(0, 1fr); padding: 28px 28px 0; }
   #song { width: 280px; height: 280px; }

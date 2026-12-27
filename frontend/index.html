@@ -15,12 +15,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&display=swap">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="workout.css">
 <main id="app">
   <section id="screen"></section>
   <!-- Always on the page: moving or removing the song's frame would reload it. -->
   <section id="workout" class="off K" inert>
     <h1 class="unseen" id="work" tabindex="-1"></h1>
-    <div class="view" id="view"><video muted playsinline></video></div>
+    <div class="view" id="view"><video muted playsinline></video><div id="figure" hidden></div></div>
     <!-- Upright phone: a page for the song and one for the camera. The player only changes size between them, so the song never stops. -->
     <div id="pager">
       <div class="music">
@@ -30,7 +31,7 @@
       </div>
     </div>
     <div id="guide" aria-hidden="true" hidden><div id="fill"></div><div id="floor"></div><div id="rider"></div></div>
-    <div id="count">0</div>
+    <div id="tally"><p id="setof"></p><p><span id="count">0</span><span id="target"></span></p></div>
     <div id="tick" aria-hidden="true">✓</div>
     <p id="cue" hidden></p>
     <div class="panel">
@@ -39,8 +40,10 @@
         <div id="face"></div>
         <div><p id="say" role="status"></p><p id="ear" hidden></p></div>
       </div>
-      <div class="ctl"><button type="button" id="fine" hidden></button><button type="button" id="go"></button></div>
+      <div class="ctl"><button type="button" id="onward" hidden></button><button type="button" id="pause"></button><button type="button" id="go"></button></div>
     </div>
+    <!-- Paused, quitting or hurt. The song is always paused while this shows. -->
+    <div id="cover" role="dialog" aria-labelledby="cover-title" hidden></div>
   </section>
 </main>
 <div id="help" role="alertdialog" aria-modal="true" aria-labelledby="help-say help-en" tabindex="-1" hidden><p id="help-say"></p><p id="help-en"></p><a id="dial" href="tel:112">112</a><button id="okay"></button></div>

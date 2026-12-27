@@ -1,5 +1,5 @@
 // Saves each workout, and brings back the one before it. Your browser makes up a random number for you; there's no account.
-/** @typedef {{ counted: number, refused: number }} Result */
+/** @typedef {{ counted: number, refused: number }} Result  `counted` is reps, or seconds held */
 
 const me = (make = true) => {
   try {
@@ -13,13 +13,17 @@ const me = (make = true) => {
 const send = (/** @type {string} */ method, /** @type {object} */ body) => fetch("/api/workouts", { method, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(8000) });
 
 export const remembered = () => !!me(false);
-/** Returns last time's result, or null if this is the first. Fails if it couldn't be saved. @param {Result & { workout: string, seconds: number }} result @returns {Promise<Result | null>} */
+/**
+ * Returns last time's result for this exercise (null if this is the first) and the most counted before this one. Fails if it couldn't be saved.
+ * @param {Result & { workout: string, exercise: string, seconds: number }} result @returns {Promise<{ last: Result | null, best: number | null }>}
+ */
 export async function save(result) {
   const user = me();
   if (!user) throw new Error("nowhere to keep it");
-  const res = await send("POST", { user, exercise: "squat", ...result });
+  const res = await send("POST", { user, ...result });
   if (!res.ok) throw new Error(`${res.status}`);
-  return (await res.json()).last;
+  const { last = null, best = null } = await res.json();
+  return { last, best };
 }
 /** Deletes everything we saved about you. */
 export async function forget() {
