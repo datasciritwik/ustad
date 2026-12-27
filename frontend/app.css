@@ -182,6 +182,12 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
 .R #guide { background: #0d0c0c; }
 #cue { grid-area: cue; z-index: 2; display: flex; align-items: center; height: clamp(66px, 18vw, 128px); padding: 0 14px; background: var(--bg); color: var(--on); font-size: clamp(42px, 13vw, 92px); font-weight: 900; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
 .low #cue { background: #fff; color: #0d0c0c; }
+/* A sentence, not one word: it wraps. */
+#cue.long { height: auto; min-height: clamp(66px, 18vw, 128px); padding-block: 10px; white-space: normal; overflow-wrap: anywhere; font-size: clamp(28px, 8vw, 56px); line-height: 1.15; }
+/* A frame round the camera until all of you is in it. */
+:is(.view[data-frame="out"], .view[data-frame="nearly"], .view[data-frame="ready"])::after { content: ""; position: absolute; inset: 6px; z-index: 1; border: 5px dashed #f22f1d; border-radius: 14px; pointer-events: none; }
+:is(.view[data-frame="nearly"], .view[data-frame="ready"])::after { border-style: solid; border-color: #fff; }
+:is(.view[data-frame="ready"])::after { border-color: #2fbf57; border-width: 8px; }
 #tick { place-self: end start; margin: 0 0 14px 62px; width: 96px; height: 96px; border-radius: 50%; background: #fff; color: #0d0c0c; font-size: 66px; font-weight: 900; display: grid; place-items: center; opacity: 0; }
 .good #tick { animation: tick .9s ease-out; }
 @keyframes tick { 0% { opacity: 0; transform: scale(.6); } 20%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
@@ -273,7 +279,8 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
   .fa.month { min-height: 0; }
   #screen:not(.faced) .co .bd.fill { padding-bottom: 14px; }
   #workout { grid-template: "stage music" auto "stage panel" minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 38vw, 520px); }
-  video { left: 0; width: 100%; object-fit: contain; transform: scaleX(-1); }
+  /* The big words lie over the bottom of the stage: the picture stops above them, or your feet are behind them. */
+  video { left: 0; width: 100%; height: calc(100% - clamp(34px, 8vw, 80px) * 1.15 - 34px); object-fit: contain; transform: scaleX(-1); }
   #pager { grid-area: music; touch-action: auto; }
   .nosong #pager { display: block; }
   #pages { display: none; }
@@ -288,6 +295,7 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
   #tick { place-self: center; margin: 0; width: 130px; height: 130px; font-size: 90px; }
   #cue { grid-area: stage; align-self: end; margin: 0 62px 14px 14px; height: auto; padding: 10px 14px; border-radius: 14px; background: #0d0c0c; color: #fff; font-size: clamp(34px, 8vw, 80px); line-height: 1.15; }
   .low #cue { font-size: clamp(52px, 10vw, 112px); }
+  #cue.long { min-height: 0; padding: 10px 14px; font-size: clamp(30px, 4.4vw, 64px); }
   .panel { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   .strip { grid-template-columns: 76px minmax(0, 1fr); min-height: 0; overflow-y: auto; align-content: safe center; padding: 6px 14px; }
   #face { width: 76px; height: 70px; }

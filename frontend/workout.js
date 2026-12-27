@@ -2,6 +2,7 @@
 import { call, onset } from "./live.js";
 import { watchBody } from "./pose.js";
 import { LIMITS } from "./squat.js";
+import { framing, stall } from "./frame.js";
 import { GO, VIEW, repCounter } from "./reps.js";
 import { coach } from "./coach.js";
 import { LANGUAGES, SPOKEN } from "./lines.js";
@@ -35,6 +36,9 @@ export function workouts(app) {
   /** @type {"" | "pause" | "quit" | "hurt"} */ let cover = "";
   let problem = "", problemAt = 0, startedAt = 0, checks = 0, lastMove = 0, talkedAt = 0, frameAt = 0, awake, playing, told = "", lastHeard = "", seenAt = 0, frames = 0, froze = 0, connectedAt = 0;
   let starting = false, seeing = false, hurtToday = false, mood = "", moodTimer = 0, sent = "", restUp = false, gap = 0, workout = "";
+  // What the camera sees of you: since when all of it, since when not, and why your moving isn't counting.
+  /** @type {import("./frame.js").Framing} */ let framed = "ok";
+  let framedAt = -1, badAt = -1, readyUntil = 0, whyUntil = 0, why = "", stuckOn = stall("squat", "down");
   // `begun`: you took the start position, so this set is on. `holdMs` is time held, `seenHeld` what the counter last said.
   let begun = false, holdMs = 0, seenHeld = 0, squatting = true;
   /** @type {ReturnType<typeof repCounter>["skipped"]} */ let skips = [];
@@ -142,7 +146,7 @@ export function workouts(app) {
     $("#workout").classList.toggle("two", sess.target > 9);
     $("#onward").hidden = !rest;
     $("#count").setAttribute("aria-label", rest ? w.rest : ex.holds ? w.secondsDone : squatting ? w.counted : w.repsDone);
-    if (rest) $("#guide").hidden = $("#figure").hidden = true;
+    if (rest) { $("#guide").hidden = $("#figure").hidden = true; $("#view").dataset.frame = ""; $("#cue").classList.remove("long"); }
   };
   /** Ustad hears which set this is and how far along, whenever that changes. */
   const tell = () => {
@@ -153,11 +157,12 @@ export function workouts(app) {
 
   const startSet = () => {
     watch.reset(); restUp = false; lastMove = performance.now();
-    begun = false; holdMs = 0; told = problem = "";
+    begun = false; holdMs = 0; told = problem = why = ""; framedAt = badAt = -1; readyUntil = whyUntil = 0; stuckOn = stall(key, GO[key]);
     // A fresh counter makes you take the position again. The squat's keeps how tall you stand, as it always has.
     if (!squatting) { skips.push(...counter.skipped); counter = repCounter(key); seenHeld = 0; }
     music.release("rest"); turn(1); draw();
     $("#workout").classList.remove("low");
+    $("#view").dataset.frame = ""; $("#cue").classList.remove("long");
     $("#figure").hidden = false;
     cue(t()[squatting ? "still" : "pose"]); say(squatting ? t().place : t().placeAny);
     tell();
@@ -204,21 +209,30 @@ export function workouts(app) {
   const guide = (now) => {
     const seen = wrong();
     if (seen !== problem) { problem = seen; problemAt = now; }
-    const stuck = problem && (now - problemAt > 700 || !counter.ready || !begun) ? problem : ""; // a blink isn't worth a word
+    let stuck = problem && (now - problemAt > 700 || !counter.ready || !begun) ? problem : ""; // a blink isn't worth a word
+    // Before the set: is all of you in, and which way to move. During it: why your moving isn't counting.
+    const help = begun ? (now < whyUntil ? why : "") : framed === "ok" ? "" : framed;
+    if (help) stuck = FRAME[help];
+    else if (!begun && !stuck) stuck = "still";
+    if (stuck === "still" && !squatting) stuck = "holdStill";
     if (stuck !== told) { told = stuck; note(stuck ? `lost you: ${words("en")[stuck]}` : "sees you"); }
+    $("#view").dataset.frame = begun ? (now < readyUntil ? "ready" : "") : framed === "ok" ? "nearly" : "out";
+    $("#cue").classList.toggle("long", !!stuck || now < readyUntil);
     // The line and the moustache show how far you've got. They'd mislead for a hold or a knee drive.
     $("#guide").hidden = !!ex.holds || GO[key] === "knees";
     $("#guide").style.opacity = stuck || !begun ? 0.4 : 1;
     $("#guide").style.setProperty("--p", Math.max(0, Math.min(1, counter.progress)));
     $("#figure").hidden = begun && !stuck;
     $("#workout").classList.toggle("low", !stuck && begun && !ex.holds && counter.cue === "back");
-    cue(stuck ? t()[stuck] : doing());
+    cue(stuck ? t()[stuck] : now < readyUntil ? t().frameReady : doing());
   };
   /** You're in the start position: the set begins. */
   const begin = (now) => {
-    begun = true; lastMove = now;
+    begun = true; lastMove = now; readyUntil = now + 1200; stuckOn.rep();
     tone(660, 0.35); say(t().go1); note(`set ${sess.set} began`);
   };
+  /** Which word on screen says each thing in the way. */
+  const FRAME = { nobody: "nobody", back: "frameBack", tilt: "frameTilt", up: "frameUp", middle: "frameMiddle", feet: "feet", far: "frameFar", body: "body", lower: "whyLower", higher: "whyHigher", angle: "whyAngle" };
   const lower = coach(() => {
     // The recorded shout says "go lower", so it's only for moves that go down.
     if (GO[key] === "down") {
@@ -244,7 +258,21 @@ export function workouts(app) {
     const held = Math.max(0, Math.min(500, counter.held - seenHeld)); // a gap can't add seconds
     seenHeld = counter.held;
     if (!active) return void (lastMove = now); // resting, paused or hurt: no counting, no shouting
-    if (!begun && counter.ready && counter.progress < 0.25) begin(now);
+    framed = framing(body, key);
+    if (!begun) {
+      if (framed !== "ok") { framedAt = -1; if (badAt < 0) badAt = now; }
+      else if (framedAt < 0) {
+        // How you stood while setting up, half out of the picture, mustn't be what reps are measured from.
+        if (badAt >= 0 && now - badAt > 1000) { skips.push(...counter.skipped); counter = repCounter(key); seenHeld = 0; }
+        framedAt = now; badAt = -1;
+      }
+      // Only once all of you has been in for a moment. A rep counted all the same proves the camera sees enough.
+      if (seen?.kind === "counted" || (framedAt >= 0 && now - framedAt >= 700 && counter.ready && counter.progress < 0.25)) begin(now);
+    } else if (!ex.holds) {
+      if (seen) { stuckOn.rep(); whyUntil = 0; }
+      const found = stuckOn.see(body, now, { lost: counter.trouble === "body" || counter.trouble === "nobody", progress: counter.progress });
+      if (found) { why = found; whyUntil = now + 4000; }
+    }
     guide(now);
     if (begun && ex.holds && held > 0) hold(held, now);
     frameAt = now;
@@ -267,7 +295,7 @@ export function workouts(app) {
     // Quiet for a while: he checks on you, three times at most until you squat again.
     else if (checks < 3 && now - Math.max(lastMove, talkedAt) > 12000) {
       checks++; lastMove = now;
-      if (line) line.quiet(told === "nobody" || told === "feet" || told === "body" ? "gone" : "still");
+      if (line) line.quiet(/^(nobody|feet|body|frame)/.test(told) ? "gone" : "still");
       else if (counter.ready && GO[key] === "down" && shout("idle")) { say(t().idleLine); look("glare"); }
       else if (counter.ready && GO[key] !== "down") { tone(220, 0.3); say(t().idleMove); look("glare"); } // the recording says "get down"
     }
@@ -437,7 +465,7 @@ export function workouts(app) {
     on = back = false; line?.hangUp(); line = null; setCover(""); music.stop(); $("#next").hidden = true;
     media?.getTracks().forEach((track) => track.stop()); media = null;
     $("video").srcObject = null; sound.close(); awake?.release();
-    $("#guide").hidden = $("#cue").hidden = $("#ear").hidden = $("#figure").hidden = true;
+    $("#guide").hidden = $("#cue").hidden = $("#ear").hidden = $("#figure").hidden = true; $("#view").dataset.frame = "";
     if (!(totals.counted + totals.refused) && !sore) return app.left();
     app.done({ ...totals, key, plan, hurt: sore, gap, lastKilos, saving });
   };
