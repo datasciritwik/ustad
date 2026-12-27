@@ -20,6 +20,7 @@ export const en = {
     "Your answers, the weights you lift and your day-by-day list stay on this phone. Our server doesn’t get them.",
     "We save the exercise, your counts, when and for how long, under a random number your browser makes up. No name, email, voice or video.",
     "While he listens, your voice goes to Sarvam. We don’t store it.",
+    "So one person can’t use up all the talking time, we keep a scrambled code of your internet connection for the day. Never the address itself.",
     "Songs come from YouTube and the letters from Google Fonts, so they see your visit.",
     "If you join the board, everyone sees a made-up name, your streak and days trained. Leaving removes it.",
     "“Delete my results” removes all of it, here and on our server.",
@@ -36,6 +37,7 @@ export const en = {
   wentOffline: "Internet gone. Counting still works.", listening: "Listening", thinking: "Thinking", speaking: "Speaking", callEnded: "Call ended",
   reasons: {
     "Ustad has talked enough for today. Try tomorrow.": "Ustad has talked enough for today. Try tomorrow.",
+    "You've talked enough for today. Try tomorrow.": "Today’s 15 minutes of talking are used up on your connection. Try tomorrow.",
     "Ustad can't pick up right now. Try again.": "Ustad can’t pick up right now.",
     "He lost the line.": "He lost the line.",
     "That's all the talking for now.": "That’s all the talking for now.",

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { handle } from "./index.ts";
 import { LANGUAGES, SPOKEN, pick } from "../frontend/lines.js";
 import { hear, speak } from "./sarvam.ts";
-import { HELP, LIVE_MINUTES, Meter, URGENT } from "./talk.ts";
+import { HELP, LIVE_MINUTES, MY_MINUTES, Meter, URGENT } from "./talk.ts";
 
 const KEY = "test-key";
 const never: typeof fetch = async () => assert.fail("should not call Sarvam");
@@ -56,14 +56,35 @@ test("sends a clip to Saaras and returns only the words", async () => {
 
 
 
-test("the day's minutes run out, and come back at midnight in India", async (t) => {
+const meter = () => {
+  const kept = new Map<string, any>(), m = new Meter({ storage: { get: async (k) => kept.get(k), put: async (k, v) => void kept.set(k, v) } });
+  return { kept, ask: async (who: string) => (await m.fetch(`https://meter/live?who=${who}`)).status };
+};
+test("the day's minutes run out for everyone, and come back at midnight in India", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-26T10:00:00Z") });
-  const kept = new Map<string, any>();
-  const m = new Meter({ storage: { get: async (k) => kept.get(k), put: async (k, v) => void kept.set(k, v) } });
-  for (let i = 0; i < LIVE_MINUTES; i++) assert.equal((await m.fetch()).status, 204);
-  assert.equal((await m.fetch()).status, 429);
+  const { ask } = meter();
+  for (let i = 0; i < LIVE_MINUTES; i++) assert.equal(await ask(`p${i}`), 204);
+  assert.equal(await ask("someone-new"), 429);
   t.mock.timers.setTime(Date.parse("2026-12-26T18:31:00Z")); // 12:01 am in India
-  assert.equal((await m.fetch()).status, 204);
+  assert.equal(await ask("someone-new"), 204);
+});
+test("one person gets 15 minutes a day, and the rest is left for others", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-26T10:00:00Z") });
+  const { ask, kept } = meter();
+  assert.equal(MY_MINUTES, 15);
+  for (let i = 0; i < 15; i++) assert.equal(await ask("greedy"), 204);
+  assert.equal(await ask("greedy"), 403);
+  for (let i = 0; i < 45; i++) assert.equal(await ask(`p${i % 5}`), 204, "refusals cost nobody a minute");
+  assert.equal(await ask("late"), 429);
+  t.mock.timers.setTime(Date.parse("2026-12-26T18:31:00Z"));
+  assert.equal(await ask("greedy"), 204);
+  assert.deepEqual(kept.get("minutes").by, { greedy: 1 }, "yesterday's codes are gone");
+});
+test("carries on from a day counted before each person had a limit", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-26T10:00:00Z") });
+  const { ask, kept } = meter();
+  kept.set("minutes", { day: "2026-12-26", used: 59 });
+  assert.equal(await ask("a"), 204); assert.equal(await ask("b"), 429);
 });
 
 test("every language has its own emergency line", () => {

@@ -25,6 +25,7 @@ export const hi = {
     "Tumhare jawab, weights aur roz ki list sirf is phone pe rehte hain. Hamare server ko nahi milte.",
     "Exercise, ginti, kab aur kitni der, ek random number ke saath save hoti hai. Na naam, na email, na awaaz, na video.",
     "Jab woh sunta hai, tumhari awaaz Sarvam ke paas jaati hai. Hum use save nahi karte.",
+    "Koi ek insaan saara baat karne ka time na le le, isliye tumhare internet connection ka ek ulta-pulta code ek din rakhte hain. Asli address kabhi nahi.",
     "Gaane YouTube se aur akshar Google Fonts se aate hain, toh unhe pata chalta hai tum aaye the.",
     "Board join karo toh sabko ek banaya hua naam, tumhari streak aur kitne din dikhta hai. Chhodne par hat jaata hai.",
     "“Mera data mitao” sab mita deta hai, yahan bhi aur server pe bhi.",
@@ -41,6 +42,7 @@ export const hi = {
   wentOffline: "Internet gaya. Ginti chalu hai.", listening: "Sun raha hai", thinking: "Soch raha hai", speaking: "Bol raha hai", callEnded: "Call khatam",
   reasons: {
     "Ustad has talked enough for today. Try tomorrow.": "Ustad aaj bahut bol liya. Kal aana.",
+    "You've talked enough for today. Try tomorrow.": "Tumhare connection ke aaj ke 15 minute ki baat khatam. Kal aana.",
     "Ustad can't pick up right now. Try again.": "Ustad abhi phone nahi utha pa raha.",
     "He lost the line.": "Line kat gayi.",
     "That's all the talking for now.": "Abhi ke liye itni hi baat.",
