@@ -1,3 +1,4 @@
+import { board } from "./board.ts";
 import { live } from "./live.ts";
 import { Meter } from "./talk.ts";
 import { workouts, type Database } from "./workouts.ts";
@@ -15,6 +16,7 @@ export async function handle(req: Request, env: Env, get: typeof fetch = fetch):
   const url = new URL(req.url);
   if (url.pathname === "/api/live") return live(req, url, env, get);
   if (url.pathname === "/api/workouts") return workouts(req, url, env);
+  if (url.pathname === "/api/board" || url.pathname === "/api/board/list") return board(req, url, env);
   // No key, no talking: the page then never asks for the microphone.
   if (url.pathname === "/api/ready") return Response.json({ talk: !!(env.SARVAM_API_KEY && env.METER) }, { headers: { "Cache-Control": "no-store" } });
   return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
