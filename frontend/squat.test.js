@@ -35,6 +35,10 @@ for (const v of views) {
   test(`counts deep squats: ${name}`, () => assert.deepEqual(film([95, 90, 100], v).reps, ["counted", "counted", "counted"]));
   test(`refuses half squats: ${name}`, () => assert.deepEqual(film([50, 55, 45], v).reps, ["refused", "refused", "refused"]));
 }
+test("an ordinary squat, a hand's width above thighs level, counts; clearly higher is refused", () => {
+  const cam = film([69, 69, 64], { turn: 45 });
+  assert.deepEqual(cam.reps, ["counted", "counted", "refused"]);
+});
 // Stands on one leg and pulls the other knee up to `deg` (90 is thigh level), foot hanging below it.
 const lifted = (deg, view) => {
   const body = person(4, view), up = person(deg, view), hip = body[23], drop = hip.y - up[23].y, over = hip.x - up[23].x;

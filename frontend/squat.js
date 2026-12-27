@@ -5,7 +5,7 @@
 // The phone must be at knee height or lower. From higher up, facing the phone, a deep squat looks shallow.
 
 export const LIMITS = {
-  deep: 0.35, // must get at least this low to count
+  deep: 0.4, // must get at least this low to count: a hand's width above thighs level. Ordinary people stop at 0.35 to 0.38
   half: 0.8, // got at least this low, but not deep: refused. Higher than this is just fidgeting
   down: 0.85, // a squat has begun
   up: 0.9, // standing again
