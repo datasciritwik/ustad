@@ -26,7 +26,7 @@ const cases = [
     assert.match(html, /data-field="reps" data-by="-1"[^>]*disabled/);
     assert.doesNotMatch(html, /data-field="sets" data-by="-1"[^>]*disabled/);
   }],
-  ["home has its acts and no delete", () => assert.deepEqual(acts(draw("home")), ["attendance", "board", "change", "plan", "ready", "settings"])],
+  ["home has its acts and no delete", () => assert.deepEqual(acts(draw("home")), ["attendance", "board", "change", "demo", "plan", "ready", "settings"])],
   ["every exercise asks for the camera, and says where the phone goes", () => {
     for (const key of Object.keys(EXERCISES)) assert.match(draw("ready", { key }), /Your video[^]*Phone<\/b><span>[^<]/, key);
     assert.match(draw("ready"), /sees your feet/);

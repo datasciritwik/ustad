@@ -90,7 +90,7 @@ export const SCREENS = {
       title: fill(w[line], { n: n ?? 0 }), mood: line === "homePain" ? "worry" : line === "homeGap" ? "glare" : streak >= 3 ? "proud" : "doubt",
       sub: failedNote(w, failed),
       body: run + link("plan", w.exercise[key], planText(w, ex, plan)) + link("change", w.change),
-      end: act("ready", w.start, "go") + `<nav>${act("attendance", w.attendance)}${act("board", w.board)}${act("settings", w.settings)}</nav>`,
+      end: act("ready", w.start, "go") + act("demo", w.demo) + `<nav>${act("attendance", w.attendance)}${act("board", w.board)}${act("settings", w.settings)}</nav>`,
     });
   },
   mode: ({ lang }) => {
@@ -213,11 +213,20 @@ export const SCREENS = {
         `<nav>${hurt ? act("start", w.again) : act("home", w.home) + (counted && !offer ? act("share", w.share) : "")}${act("attendance", w.attendance)}${log ? act("copy", w.copy, "q small") : ""}</nav>`,
     });
   },
+  /** The end of the demo. Nothing to share or compare: it wasn't you. */
+  watched: ({ lang, counted, refused }) => {
+    const w = words(lang), num = (n, word, cls = "") => `<p${cls}><b>${n}</b>${word}</p>`;
+    return page({
+      colour: "K", name: "finish", top: `<span>${w.app}</span><span>${w.demoWord}</span>`, mood: "glare", title: w.demoTitle,
+      body: `<div class="nums">${num(counted, w.countedWord)}${refused ? num(refused, w.refusedWord, ' class="no"') : ""}</div><p class="para">${w.demoNote}</p>`,
+      end: act("ready", w.start, "go") + `<nav>${act("demo", w.demoAgain)}${act("home", w.home)}</nav>`,
+    });
+  },
   problem: ({ lang, kind, log }) => {
     const w = words(lang);
     return page({
       colour: "K", top: act("home", w.back), title: w[kind], sub: w[`${kind}Do`], mood: "worry",
-      end: act("start", w.retry, "go") + act("home", w.home) + (log ? act("copy", w.copy, "q small") : ""),
+      end: act("start", w.retry, "go") + act("demo", w.demo) + act("home", w.home) + (log ? act("copy", w.copy, "q small") : ""),
     });
   },
 };

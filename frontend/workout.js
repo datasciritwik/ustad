@@ -11,6 +11,7 @@ import { embed, jukebox, youtube } from "./songs.js";
 import { save } from "./results.js";
 import { face, moustache } from "./face.js";
 import { figure } from "./figure.js";
+import { STEP, demoBody, drawn } from "./demo.js";
 import { EXERCISES } from "./exercises.js";
 import { restLeft, stopwatch } from "./pace.js";
 import { panel } from "./panels.js";
@@ -35,6 +36,7 @@ export function workouts(app) {
   let key = "squat", ex = EXERCISES.squat, plan = { sets: 3, reps: 8, kilos: 0 };
   /** @type {"" | "pause" | "quit" | "hurt"} */ let cover = "";
   let problem = "", problemAt = 0, startedAt = 0, checks = 0, lastMove = 0, talkedAt = 0, frameAt = 0, awake, playing, told = "", lastHeard = "", seenAt = 0, frames = 0, froze = 0, connectedAt = 0;
+  let demo = false; // a drawn person instead of you: no camera, no microphone, and nothing is saved
   let starting = false, seeing = false, hurtToday = false, mood = "", moodTimer = 0, sent = "", restUp = false, gap = 0, workout = "";
   // What the camera sees of you: since when all of it, since when not, and why your moving isn't counting.
   /** @type {import("./frame.js").Framing} */ let framed = "ok";
@@ -164,7 +166,7 @@ export function workouts(app) {
     $("#workout").classList.remove("low");
     $("#view").dataset.frame = ""; $("#cue").classList.remove("long");
     $("#figure").hidden = false;
-    cue(t()[squatting ? "still" : "pose"]); say(squatting ? t().place : t().placeAny);
+    cue(t()[squatting ? "still" : "pose"]); say(demo ? t().demoSay : squatting ? t().place : t().placeAny);
     tell();
   };
   /** Seconds of rest left, as big as the count was. */
@@ -180,7 +182,7 @@ export function workouts(app) {
   /** One rep, or one second of a hold, or a half one he refuses. */
   const rep = (kind) => {
     const { counted, refused } = sess.totals;
-    if (!(counted + refused)) { prefs.days = attend(prefs.days, new Date()); keep(); }
+    if (!demo && !(counted + refused)) { prefs.days = attend(prefs.days, new Date()); keep(); }
     const end = sess.rep(kind);
     draw();
     return end;
@@ -229,7 +231,7 @@ export function workouts(app) {
   /** You're in the start position: the set begins. */
   const begin = (now) => {
     begun = true; lastMove = now; readyUntil = now + 1200; stuckOn.rep();
-    tone(660, 0.35); say(t().go1); note(`set ${sess.set} began`);
+    tone(660, 0.35); if (!demo) say(t().go1); note(`set ${sess.set} began`);
   };
   /** Which word on screen says each thing in the way. */
   const FRAME = { nobody: "nobody", back: "frameBack", tilt: "frameTilt", up: "frameUp", middle: "frameMiddle", feet: "feet", far: "frameFar", body: "body", lower: "whyLower", higher: "whyHigher", angle: "whyAngle" };
@@ -254,7 +256,7 @@ export function workouts(app) {
       if (mid && active) say(t().froze);
     }
     const video = $("video");
-    const seen = counter.see(body, now, video.videoWidth / video.videoHeight); // always, so he doesn't lose you during a rest
+    const seen = counter.see(body, now, demo ? 4 / 3 : video.videoWidth / video.videoHeight); // always, so he doesn't lose you during a rest
     const held = Math.max(0, Math.min(500, counter.held - seenHeld)); // a gap can't add seconds
     seenHeld = counter.held;
     if (!active) return void (lastMove = now); // resting, paused or hurt: no counting, no shouting
@@ -313,6 +315,20 @@ export function workouts(app) {
       after(end);
       tell();
     }
+  };
+
+  /** The demo: a drawn person's joints go where the camera's would. It waits while the workout is paused. */
+  const perform = () => {
+    const mine = workout;
+    let at = performance.now(), ms = 0;
+    const next = (/** @type {number} */ now) => {
+      if (!on || mine !== workout) return;
+      requestAnimationFrame(next);
+      if (cover || document.hidden || now - at > 1000) { at = now; return onBody(demoBody(ms), now); }
+      for (; at + STEP <= now && on; at += STEP) onBody(demoBody((ms += STEP)), at + STEP); // a slow phone misses none
+      $("#double").innerHTML = drawn(demoBody(ms));
+    };
+    next(at);
   };
 
   /** Runs while a workout is on: the time spent, and rest counting down. */
@@ -435,7 +451,7 @@ export function workouts(app) {
   const bank = () => {
     const { counted, refused } = sess.totals, id = workout;
     workout = "";
-    if (!id || !(counted + refused)) return null;
+    if (demo || !id || !(counted + refused)) return null;
     prefs.last = { counted, key, ...(hurtToday && { hurt: true }) }; prefs.lifted[key] = plan.kilos; keep();
     record({ key, sets: sess.totals.sets, counted, kilos: ex.mode === "gym" ? plan.kilos : 0 }, new Date());
     return save({ workout: id, exercise: key, seconds: Math.round(total.ms / 1000), counted, refused });
@@ -464,21 +480,21 @@ export function workouts(app) {
     note(`${Math.round((1000 * frames) / (performance.now() - startedAt))} pictures a second, froze ${froze} times`);
     on = back = false; line?.hangUp(); line = null; setCover(""); music.stop(); $("#next").hidden = true;
     media?.getTracks().forEach((track) => track.stop()); media = null;
-    $("video").srcObject = null; sound.close(); awake?.release();
+    $("video").srcObject = null; sound.close(); awake?.release(); $("#double").innerHTML = "";
     $("#guide").hidden = $("#cue").hidden = $("#ear").hidden = $("#figure").hidden = true; $("#view").dataset.frame = "";
     if (!(totals.counted + totals.refused) && !sore) return app.left();
-    app.done({ ...totals, key, plan, hurt: sore, gap, lastKilos, saving });
+    app.done({ ...totals, demo, key, plan, hurt: sore, gap, lastKilos, saving });
   };
 
-  /** Call this inside a tap: the sound, the song and the camera all need one. @param {string} exercise @param {import("./exercises.js").Plan} chosen */
-  const start = async (exercise, chosen) => {
+  /** Call this inside a tap: the sound, the song and the camera all need one. @param {string} exercise @param {import("./exercises.js").Plan} chosen @param {boolean} [show] a demo */
+  const start = async (exercise, chosen, show = false) => {
     if (on || starting) return;
-    starting = true;
+    starting = true; demo = show;
     key = exercise; ex = EXERCISES[key]; plan = chosen; squatting = key === "squat" || key === "barbell-squat";
     sess = session(plan); watch.reset(); total.reset(); hurtToday = false; cover = ""; sent = ""; restUp = false;
     // The workout comes on screen first, so the song's player is in view when it starts.
     const el = $("#workout");
-    el.classList.remove("off", "R", "W", "jolt", "nosong", "good", "low"); el.classList.add("K"); el.classList.toggle("upward", GO[key] === "up"); el.inert = false;
+    el.classList.remove("off", "R", "W", "jolt", "nosong", "good", "low"); el.classList.add("K"); el.classList.toggle("upward", GO[key] === "up"); el.classList.toggle("demo", demo); el.inert = false;
     $("#cover").hidden = true;
     for (const part of el.children) /** @type {HTMLElement} */ (part).inert = false;
     $("#ear").hidden = true; $("#cue").hidden = true; $("#guide").hidden = true;
@@ -491,15 +507,15 @@ export function workouts(app) {
     turn(1); // the camera first, so you can find your spot
     sound.resume(); music.start(); // the same tap unlocks the song
     $("#work").focus({ preventScroll: true });
-    const talk = await app.talk;
+    const talk = !demo && (await app.talk);
     if (navigator.audioSession) navigator.audioSession.type = talk ? "play-and-record" : "playback";
     const audio = talk && { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video = { facingMode: "user", width: 640, height: 480 };
     try {
       for (const name in voices) delete voices[name];
-      if (!seeing && navigator.onLine === false) throw Object.assign(new Error("offline"), { name: "Offline" });
-      media = await navigator.mediaDevices.getUserMedia({ audio, video }).catch(() => navigator.mediaDevices.getUserMedia({ video })); // no mic: he can still count
+      if (!demo && !seeing && navigator.onLine === false) throw Object.assign(new Error("offline"), { name: "Offline" });
+      if (!demo) media = await navigator.mediaDevices.getUserMedia({ audio, video }).catch(() => navigator.mediaDevices.getUserMedia({ video })); // no mic: he can still count
       SPOKEN.forEach(load);
-      $("video").srcObject = new MediaStream(media.getVideoTracks()); await $("video").play();
+      if (media) { $("video").srcObject = new MediaStream(media.getVideoTracks()); await $("video").play(); }
       awake = await navigator.wakeLock?.request("screen").catch(() => null);
       counter = repCounter(key); skips = []; seenHeld = 0; moment = moods(); log.length = checks = 0; seenAt = frames = froze = 0; startedAt = performance.now(); workout = crypto.randomUUID();
       gap = daysAway(prefs.days, new Date());
@@ -509,6 +525,7 @@ export function workouts(app) {
       for (const track of media?.getTracks() ?? []) for (const what of ["ended", "mute", "unmute"]) track.addEventListener(what, () => on && note(`${track.kind} ${what}`));
       startSet();
       requestAnimationFrame(loop);
+      if (demo) perform();
       watchHealth();
       connect();
       if (document.hidden) pause();
@@ -519,7 +536,7 @@ export function workouts(app) {
     } finally { $("#go").disabled = $("#pause").disabled = false; starting = false; }
   };
 
-  const loading = (text) => { if (on && !cover && sess.phase === "set") { cue(text); $("#cue").style.fontSize = "clamp(26px, 7vw, 52px)"; } };
+  const loading = (text) => { if (on && !demo && !cover && sess.phase === "set") { cue(text); $("#cue").style.fontSize = "clamp(26px, 7vw, 52px)"; } };
   const get = () => watchBody($("video"), onBody, (text) => on && note(text), (p) => loading(fill(t().loading, { p: Math.round(p * 100) }))).then(() => { seeing = true; if (on) note("vision ready"); }, () => {
     loading(t().noNet); setTimeout(get, 3000);
   });
@@ -537,9 +554,9 @@ export function workouts(app) {
       $("#next").textContent = w.nextSong; $("#pause").textContent = w.pause; $("#onward").textContent = w.nextSet; $("#go").textContent = w.stop;
       for (const b of document.querySelectorAll("#pages button")) b.textContent = b.dataset.page === "0" ? w.songPage : w.cameraPage;
       $("#help-en").textContent = words("en").helpEnglish; // always English too, under whatever he says
-      $("#okay").textContent = w.okay;
+      $("#okay").textContent = w.okay; $("#demo").textContent = w.demoWord;
     },
     /** For a bug report. */
-    report: () => [`Live. ${key} ${plan.sets}x${plan.reps}. Counted ${sess.totals.counted}, refused ${sess.totals.refused}, ${app.lang()}`, ...log, ...[...skips, ...counter.skipped].map((s) => `skipped, depth ${s.depth.toFixed(2)}, ${(s.ms / 1000).toFixed(2)} s`), navigator.userAgent].join("\n"),
+    report: () => [`${demo ? "Demo" : "Live"}. ${key} ${plan.sets}x${plan.reps}. Counted ${sess.totals.counted}, refused ${sess.totals.refused}, ${app.lang()}`, ...log, ...[...skips, ...counter.skipped].map((s) => `skipped, depth ${s.depth.toFixed(2)}, ${(s.ms / 1000).toFixed(2)} s`), navigator.userAgent].join("\n"),
   };
 }

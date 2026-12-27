@@ -2,6 +2,7 @@
 import { boardList, forget, join, leave } from "./results.js";
 import { finishLine, headlineOf, showedUp } from "./finish.js";
 import { countedDays, streakOf } from "./greet.js";
+import { DEMO } from "./demo.js";
 import { EXERCISES } from "./exercises.js";
 import { keep, planOf, prefs, star, stepPlan, wipe } from "./prefs.js";
 import { QUESTIONS, SCREENS } from "./screens.js";
@@ -91,21 +92,29 @@ const finished = (today) => {
   today.saving?.then(heard, () => heard({ unsaved: true }));
 };
 
+/** After the demo: what he counted, and nothing kept. If something hurt while they watched, he's as careful as ever. */
+const watched = ({ counted, refused, hurt }) => {
+  screen = "workout";
+  if (hurt) show("finish", { line: "hurt", counted, refused, note: t().demoNote, key: DEMO.key, plan: DEMO.plan });
+  else show("watched", { counted, refused });
+};
+
 const app = workouts({
   lang: () => lang, mind: query.get("mind") ?? "", talk: canTalk, paint,
-  done: finished,
+  done: (today) => (today.demo ? watched(today) : finished(today)),
   left: () => show("home", {}),
   problem: (kind) => { screen = "workout"; show("problem", { kind }); },
 });
 
-/** Call this inside a tap. */
-const start = () => {
+/** Call this inside a tap. @param {string} key @param {import("./exercises.js").Plan} plan @param {boolean} [demo] */
+const begin = (key, plan, demo) => {
   // The workout comes on screen first, so the song's player is in view when it starts.
   $("#screen").hidden = true; $("#screen").innerHTML = ""; screen = "workout"; trail.length = 0; run++;
   firstEver = !prefs.last && !prefs.days.length;
   app.dress();
-  app.start(prefs.plan.key, planOf(prefs.plan.key));
+  app.start(key, plan, demo);
 };
+const start = () => begin(prefs.plan.key, planOf(prefs.plan.key));
 
 const copy = async (button) => {
   await navigator.clipboard.writeText(app.report());
@@ -240,6 +249,7 @@ const ACTS = {
     show("lang", {});
   },
   start,
+  demo: () => begin(DEMO.key, DEMO.plan, true),
   copy,
   share: () => share(),
   "share-again": () => share(true),
