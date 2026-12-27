@@ -4,7 +4,9 @@ import { finishLine, headlineOf, showedUp } from "./finish.js";
 import { countedDays, streakOf } from "./greet.js";
 import { EXERCISES } from "./exercises.js";
 import { keep, planOf, prefs, star, stepPlan, wipe } from "./prefs.js";
-import { QUESTIONS, SCREENS } from "./screens.js";
+import { trainerOf } from "./trainers.js";
+import { face } from "./face.js";
+import { QUESTIONS, SCREENS, coloursOf } from "./screens.js";
 import { loadCard, play } from "./card.js";
 import { canSend, cardText, film, pictureOf, saveFile, send, videoType } from "./share.js";
 import { chime, wake } from "./sounds.js";
@@ -29,12 +31,14 @@ const streak = () => streakOf(countedDays(prefs.days, prefs.log), new Date());
 const show = (name, extra = extras[name] ?? {}) => {
   const fresh = name !== screen;
   screen = name; extras[name] = extra;
+  if (name !== "finish") app.hush();
   if (name !== "share") { visit++; playing?.stop(); playing = null; }
   if (name === "home" || name === "finish") trail.length = 0;
   const focused = document.activeElement?.closest?.("#screen [data-act]");
   const key = prefs.plan.key;
-  const view = SCREENS[name]({ lang, step, mode: mode || EXERCISES[key].mode, answers: prefs.answers, last: prefs.last, talk: talking, sure, log: app.log.length, key, plan: planOf(key), days: prefs.days, entries: prefs.log, today: new Date(), stars: prefs.stars, shape, ...extra });
+  const view = SCREENS[name]({ lang, step, mode: mode || EXERCISES[key].mode, answers: prefs.answers, last: prefs.last, talk: talking, sure, log: app.log.length, key, plan: planOf(key), days: prefs.days, entries: prefs.log, today: new Date(), stars: prefs.stars, shape, who: trainerOf(prefs.trainer), met: prefs.met, ...extra });
   const el = $("#screen");
+  el.style.cssText = coloursOf(trainerOf(prefs.trainer));
   const top = el.scrollTop, inner = el.querySelector(".co")?.scrollTop ?? 0;
   el.innerHTML = view.html; el.className = `${view.colour}${view.faced ? " faced" : ""}`;
   el.hidden = false; $("#workout").classList.add("off"); $("#workout").inert = true;
@@ -95,6 +99,13 @@ const app = workouts({
   lang: () => lang, mind: query.get("mind") ?? "", talk: canTalk, paint,
   done: finished,
   left: () => show("home", {}),
+  /** At the finish of a new record they each say a line: their face, their colour, their words. */
+  cheer: (who, text) => {
+    if (screen !== "finish" || !$("#cheer")) return;
+    $("#cheer").textContent = text;
+    $("#screen .fa").innerHTML = face("proud", who);
+    $("#screen").style.cssText = coloursOf(who); paint($("#screen"));
+  },
   problem: (kind) => { screen = "workout"; show("problem", { kind }); },
 });
 
@@ -202,7 +213,10 @@ const question = (n) => go("question", () => (step = n));
 const met = () => { prefs.met = true; keep(); go("reply"); };
 const ACTS = {
   pick: (b) => { lang = b.dataset.lang; prefs.lang = lang; keep(); show("lang"); },
-  "lang-done": () => { prefs.lang = lang; keep(); if (prefs.met) show("home", {}); else question(0); },
+  "lang-done": () => { prefs.lang = lang; keep(); if (prefs.met) show("home", {}); else go("trainer"); },
+  trainer: () => go("trainer"),
+  "trainer-pick": (b) => { prefs.trainer = trainerOf(b.dataset.who); keep(); show("trainer"); },
+  "trainer-done": () => (prefs.met ? goBack() : question(0)),
   back: goBack,
   skip: () => (step < 2 ? question(step + 1) : met()),
   answer: (b) => { prefs.answers[QUESTIONS[step]] = Number(b.dataset.n); keep(); ACTS.skip(); },

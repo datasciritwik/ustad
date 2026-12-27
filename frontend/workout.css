@@ -75,3 +75,58 @@
   .two.cam:not(.nosong) #tally #count { font-size: min(76px, 20vw); }
   .two.cam:not(.nosong) #target { margin: 0; }
 }
+
+/* Who came and why, their name, and in a rest the faces of the other three. */
+#came { flex: 0 0 100%; padding: 6px 14px; background: var(--a); color: var(--over); font-size: 16px; font-weight: 850; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+.R #came { background: var(--ink); color: #fff; }
+#who { margin-bottom: 1px; font-size: 14px; font-weight: 850; line-height: 1.25; }
+.K #who { color: var(--i); }
+/* The strip says the name already. */
+.panel:has(#came:not([hidden])) #who { display: none; }
+.panel { position: relative; }
+#team { display: flex; gap: 8px; }
+#team button { display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; padding: 5px; border-radius: 14px; background: var(--bg); color: var(--on); }
+#team .f { flex: none; width: 38px; height: 38px; }
+#team span { display: none; }
+#team [aria-busy="true"] { opacity: .6; }
+/* Upright: beside the big word, so the song keeps its room. */
+@media (orientation: portrait), (max-width: 639px) {
+  #team { position: absolute; right: 12px; bottom: calc(100% + 9px); z-index: 3; }
+  #workout:has(#team:not([hidden])) #cue { padding-right: 186px; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  #workout:not(.cam):has(#came:not([hidden])) #tally #count { font-size: 52px; }
+  #workout:not(.cam):has(#came:not([hidden])) .np { padding-top: 10px; }
+  #workout:not(.cam):has(#came:not([hidden])) .np b { -webkit-line-clamp: 1; margin-bottom: 2px; font-size: 20px; }
+}
+/* On black his green needs more light. */
+[data-who="fauji"].K { --i: #8fb062; }
+/* Only two of them have a moustache to ride down with you. */
+:is([data-who="mummy"], [data-who="yaar"]) #rider svg { display: none; }
+:is([data-who="mummy"], [data-who="yaar"]) #rider::before { content: ""; display: block; height: 10px; margin: 0 4px; border-radius: 5px; background: var(--i); }
+@media (orientation: landscape) and (min-width: 640px) {
+  #came { flex: none; margin: 10px 14px 0; border-radius: 10px; }
+  #team { flex: none; padding: 4px 14px 6px; }
+  #team button { flex: 1; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Sideways there's no room beside him: they stand at the edge of the picture. */
+  #team { position: absolute; right: calc(100% + 7px); bottom: 12px; flex-direction: column; padding: 0; z-index: 3; }
+  #came { margin: 6px 12px 0; padding-block: 3px; font-size: 14px; }
+}
+@media (min-width: 1000px) and (min-height: 700px) {
+  #came { margin: 14px 28px 0; font-size: 18px; } #who { font-size: 17px; }
+  #team { padding: 4px 28px 10px; } #team button { gap: 8px; min-height: 60px; } #team .f { width: 44px; height: 46px; }
+  #team span { display: block; font-size: 17px; font-weight: 850; line-height: 1.1; white-space: nowrap; }
+}
+[data-state="rest"] .ctl #go { flex: 1 1 auto; min-width: max-content; padding: 0 8px; font-size: 17px; }
+/* With a strip or three faces to fit, he speaks a little smaller. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .panel:has(:is(#came, #who, #team):not([hidden])) #say:not(.long) { font-size: 18px; }
+  .panel:has(:is(#came, #who, #team):not([hidden])) #ear { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 1000px) and (min-height: 700px) {
+  .panel:has(#team:not([hidden])) .strip { grid-template-columns: 110px minmax(0, 1fr); padding-block: 8px; }
+  .panel:has(#team:not([hidden])) #face { width: 110px; height: 100px; }
+  .panel:has(#team:not([hidden])) #say:not(.long) { font-size: 27px; }
+}

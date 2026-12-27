@@ -13,9 +13,11 @@ const me = (make = true) => {
 const send = (/** @type {string} */ method, /** @type {object} */ body) => fetch("/api/workouts", { method, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(8000) });
 
 export const remembered = () => !!me(false);
+/** This phone's random number, if it already has one. */
+export const myNumber = () => me(false) ?? undefined;
 /**
  * Returns last time's result for this exercise (null if this is the first) and the most counted before this one. Fails if it couldn't be saved.
- * @param {Result & { workout: string, exercise: string, seconds: number }} result @returns {Promise<{ last: Result | null, best: number | null }>}
+ * @param {Result & { workout: string, exercise: string, seconds: number, switches?: { trainer: string, reason: string }[] }} result @returns {Promise<{ last: Result | null, best: number | null }>}
  */
 export async function save(result) {
   const user = me();

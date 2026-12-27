@@ -7,8 +7,11 @@ import { GO, VIEW, repCounter } from "./reps.js";
 import { coach } from "./coach.js";
 import { LANGUAGES, SPOKEN } from "./lines.js";
 import { moods } from "./mood.js";
-import { embed, jukebox, youtube } from "./songs.js";
-import { save } from "./results.js";
+import { embed, jukebox, shuffled, songsOf, youtube } from "./songs.js";
+import { myNumber, save } from "./results.js";
+import { finishLine } from "./finish.js";
+import { DROPPED, LASTED, comeBack, floor, nameOf, shoutFile } from "./floor.js";
+import { TRAINERS, shoutsOf, trainerOf } from "./trainers.js";
 import { face, moustache } from "./face.js";
 import { figure } from "./figure.js";
 import { EXERCISES } from "./exercises.js";
@@ -22,7 +25,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
  * `done` gets how it went, `left` is Stop before anything happened, `problem` is a workout that couldn't start.
- * @param {{ lang: () => string, mind: string, talk: Promise<boolean>, paint: (el: Element) => void, done: (result: any) => void, left: () => void, problem: (kind: string) => void }} app
+ * @param {{ lang: () => string, mind: string, talk: Promise<boolean>, paint: (el: Element) => void, done: (result: any) => void, cheer: (who: string, text: string) => void, left: () => void, problem: (kind: string) => void }} app
  */
 export function workouts(app) {
   const t = () => words(app.lang());
@@ -43,15 +46,69 @@ export function workouts(app) {
   let begun = false, holdMs = 0, seenHeld = 0, squatting = true;
   /** @type {ReturnType<typeof repCounter>["skipped"]} */ let skips = [];
 
-  const lines = () => LANGUAGES[voiceOf(app.lang())];
-  const load = (name) => fetch(`/voice/${voiceOf(app.lang())}/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => sound.decodeAudioData(b)).then((b) => (voices[name] = b)).catch(() => {});
+  // Who is speaking, and the conversation so far. Only here in memory: it's never stored.
+  let stage = floor(prefs.trainer), speaking = stage.who, cameTimer = 0, noteTimer = 0, tries = 0, called = "";
+  /** @type {import("./trainers.js").Memory | null} */ let memory = null;
+  /** After the finish, while they cheer. @type {any} */ let cheering = null;
+
+  /** A shout's words as recorded: their own, or Ustad's lines in a language where they have none yet. */
+  const spoken = (name) => (shoutsOf(voiceOf(app.lang()), stage.who) ?? LANGUAGES[voiceOf(app.lang())])[name];
+  /** And as they show on screen. @param {"half" | "idle"} name */
+  const shown = (name) => (app.lang() === "hi" && shoutsOf("hi", stage.who)?.shown[name]) || t()[`${name}Line`];
+  /** One trainer's shouts, once. Not recorded yet: he shouts in words on screen, never in another's voice. */
+  const loadVoice = (who) => {
+    if (voices[who]) return;
+    const mine = (voices[who] = {}), into = sound;
+    for (const name of SPOKEN) fetch(shoutFile(voiceOf(app.lang()), who, name)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => into.decodeAudioData(b)).then((b) => (mine[name] = b)).catch(() => {});
+  };
 
   /** His face in the corner. A passing look goes back to the usual one: a glare, or calm when you hurt. */
   const look = (next, ms = 0) => {
     clearTimeout(moodTimer);
     if (ms) moodTimer = setTimeout(() => { $("#workout").classList.replace("R", "K"); $("#workout").classList.remove("good"); $("#workout").classList.remove("jolt"); look(cover === "hurt" ? "worry" : "glare"); }, ms);
-    if (mood !== next) $("#face").innerHTML = face((mood = next));
+    if (mood !== next) $("#face").innerHTML = face((mood = next), speaking);
   };
+  /** The face, the name and the colour of whoever is speaking. */
+  const wear = (who) => {
+    if (speaking === who && $("#workout").dataset.who === who) return;
+    speaking = who;
+    const el = $("#workout"), { accent, ink, on: over } = TRAINERS[who], now = mood;
+    el.dataset.who = who;
+    for (const [k, v] of [["--a", accent], ["--ink", ink], ["--over", over]]) el.style.setProperty(k, v);
+    mood = "";
+    if (now) $("#face").innerHTML = face((mood = now), who);
+  };
+  /** Their name, once anyone but Ustad has spoken, and in a rest the faces of the other three. */
+  const team = () => {
+    $("#who").hidden = !stage.named || hurtToday && cover === "hurt"; $("#who").textContent = nameOf(speaking, app.lang());
+    const el = $("#team"), open = !!line && sess.phase === "rest" && !cover;
+    el.hidden = !open;
+    const want = open ? `${stage.who} ${called} ${app.lang()}` : "";
+    if (el.dataset.drawn === want) return;
+    el.dataset.drawn = want;
+    const w = t(), focused = document.activeElement?.closest?.("#team button")?.dataset.who;
+    el.innerHTML = open ? stage.others.map((id) => `<button type="button" class="R" data-who="${id}" style="--a:${TRAINERS[id].accent};--ink:${TRAINERS[id].ink};--over:${TRAINERS[id].on}" aria-label="${fill(w.callIn, { name: nameOf(id, app.lang()) })}"${called === id ? ' aria-busy="true"' : ""}>${face("calm", id)}<span>${nameOf(id, app.lang())}</span></button>`).join("") : "";
+    if (focused) (el.querySelector(`[data-who="${focused}"]`) ?? el.querySelector("button"))?.focus({ preventScroll: true });
+  };
+  /** One line: who came, and why. */
+  const came = (text) => {
+    clearTimeout(cameTimer);
+    const el = $("#came");
+    el.textContent = text; el.hidden = !text; el.style.fontSize = "";
+    if (!text) return;
+    if (el.scrollWidth > el.clientWidth) el.style.fontSize = `${Math.max(12, Math.floor((parseFloat(getComputedStyle(el).fontSize) * (el.clientWidth - 28)) / (el.scrollWidth - 28)))}px`;
+    cameTimer = setTimeout(() => came(""), 8000);
+  };
+  const takeOver = (m) => {
+    if (!stage.take(m)) return;
+    called = ""; wear(stage.who); loadVoice(stage.who);
+    note(`${m.who} has the floor (${m.how}, ${m.why})`);
+    const w = t(), why = Object.hasOwn(w.why, m.why) ? w.why[m.why] : "";
+    if (cover !== "hurt") came([fill(w.arrived, { name: nameOf(m.who, app.lang()) }), why].filter(Boolean).join(" · "));
+    team();
+  };
+  /** A small note where his ears are, for a moment. */
+  const aside = (text) => { clearTimeout(noteTimer); $("#ear").textContent = text; noteTimer = setTimeout(() => { noteTimer = 0; if (line) $("#ear").textContent = t().listening; }, 4000); };
   const react = (kind) => {
     $("#workout").classList.remove("good"); $("#workout").classList.remove("jolt", "R"); $("#workout").classList.add("K");
     void $("#workout").offsetWidth; // so the same animation can run again
@@ -60,7 +117,7 @@ export function workouts(app) {
   };
   /** You hurt: everything goes quiet and plain, and stays that way. */
   const calm = () => {
-    hurtToday = true;
+    hurtToday = true; came(""); team();
     look("worry"); clearTimeout(moodTimer);
     $("#workout").classList.remove("good", "low"); $("#workout").classList.remove("jolt", "R", "K"); $("#workout").classList.add("W");
   };
@@ -85,12 +142,14 @@ export function workouts(app) {
   const tellSong = () => line?.song($("#workout").classList.contains("nosong") ? "" : music.song.id, music.playing, yt?.getCurrentTime?.() ?? 0, yt?.getDuration?.() ?? 0);
   const songOk = (ok) => { $("#workout").classList.toggle("nosong", !ok); $("#song").style.visibility = ok ? "" : "hidden"; };
   const music = jukebox({ play: () => yt?.playVideo?.(), pause: () => yt?.pauseVideo?.(), load: (s) => yt?.loadVideoById?.(s.id), cue: (s) => yt?.cueVideoById?.(s.id), seek: (to) => yt?.seekTo?.(to, true), at: () => yt?.getCurrentTime?.() ?? 0, length: () => yt?.getDuration?.() ?? 0 }, {
+    songs: shuffled(songsOf(stage.main)),
     show: (s) => { songOk(true); $("#next").hidden = !on; nowPlaying(); if (on) note(`song: ${s.title}`); },
     stuck: (yes) => { if (yes) { note("the song didn't start"); $("#now").textContent = t().tapSong; } else nowPlaying(); },
     gone: () => { note("YouTube won't play here"); songOk(false); $("#next").hidden = true; $("#now").textContent = t().noSong; tellSong(); },
   });
-  $("#song").src = embed(music.song.id); nowPlaying();
-  youtube($("#song"), { ready: () => music.ready(), state: (s) => { if (on && s < 4) note(`song ${["", "ended", "playing", "paused", "loading"][s + 1] || "waiting"}`); music.state(s); tellSong(); }, broken: (code) => { note(`that song won't play here (${code})`); music.broken(code); } }).then((p) => { yt = p; }).catch(() => {});
+  const first = music.song.id;
+  $("#song").src = embed(first); nowPlaying();
+  youtube($("#song"), { ready: () => { if (music.song.id !== first) yt?.cueVideoById?.(music.song.id); music.ready(); }, state: (s) => { if (on && s < 4) note(`song ${["", "ended", "playing", "paused", "loading"][s + 1] || "waiting"}`); music.state(s); tellSong(); }, broken: (code) => { note(`that song won't play here (${code})`); music.broken(code); } }).then((p) => { yt = p; }).catch(() => {});
   $("#next").onclick = () => music.next();
 
   // Two pages on an upright phone: a big song, or a big camera (or figure) with the song in the corner. YouTube only lets a
@@ -112,10 +171,10 @@ export function workouts(app) {
 
   // Recorded lines play from the phone at once, with or without a connection.
   const shout = (name) => {
-    const buffer = voices[name];
-    if (!buffer) return false;
+    const buffer = voices[stage.who]?.[name];
+    if (!buffer) return stage.who !== "ustad"; // no recording of this one: the words on screen are enough
     music.hold("shout", buffer.duration * 1000);
-    if (line) line.interject(buffer, lines()[name]);
+    if (line) line.interject(buffer, spoken(name));
     else { playing?.stop(); playing = sound.createBufferSource(); playing.buffer = buffer; playing.connect(sound.destination); playing.start(0, onset(buffer)); }
     return true;
   };
@@ -146,11 +205,12 @@ export function workouts(app) {
     $("#workout").classList.toggle("two", sess.target > 9);
     $("#onward").hidden = !rest;
     $("#count").setAttribute("aria-label", rest ? w.rest : ex.holds ? w.secondsDone : squatting ? w.counted : w.repsDone);
+    team();
     if (rest) { $("#guide").hidden = $("#figure").hidden = true; $("#view").dataset.frame = ""; $("#cue").classList.remove("long"); }
   };
   /** Ustad hears which set this is and how far along, whenever that changes. */
   const tell = () => {
-    const now = { set: sess.set, sets: sess.sets, target: sess.target, state: /** @type {"set" | "rest" | "pause"} */ (cover ? "pause" : sess.phase === "rest" ? "rest" : "set"), done: sess.done };
+    const now = { set: sess.set, sets: sess.sets, target: sess.target, state: /** @type {"set" | "rest" | "pause"} */ (cover ? "pause" : sess.phase === "rest" ? "rest" : "set"), done: sess.done, ...(hurtToday && { hurt: true }) };
     const next = JSON.stringify(now);
     if (line && next !== sent) { sent = next; line.plan(now); }
   };
@@ -238,7 +298,7 @@ export function workouts(app) {
     if (GO[key] === "down") {
       if (!shout("short")) return;
       say(t().short);
-      note(`shouted ${Math.round(performance.now() - frameAt + 1000 * (sound.outputLatency || sound.baseLatency || 0))} ms after the camera saw it`);
+      if (voices[stage.who]?.short) note(`shouted ${Math.round(performance.now() - frameAt + 1000 * (sound.outputLatency || sound.baseLatency || 0))} ms after the camera saw it`);
     } else { tone(220, 0.3); say(t().halfUp); }
     react("short");
     line?.rep("short", sess.totals.counted, sess.totals.refused);
@@ -280,7 +340,7 @@ export function workouts(app) {
     if (seen && begun) {
       note(`${seen.kind}, depth ${seen.depth.toFixed(2)}, ${(seen.ms / 1000).toFixed(1)} s, ${counter.legs}`);
       const end = rep(seen.kind);
-      say(seen.kind === "counted" ? "✓" : GO[key] === "down" ? t().halfLine : t().halfUp);
+      say(seen.kind === "counted" ? "✓" : GO[key] === "down" ? shown("half") : t().halfUp);
       if (seen.kind === "refused" && GO[key] !== "down") tone(220, 0.3);
       react(seen.kind);
       line?.rep(seen.kind, sess.totals.counted, sess.totals.refused);
@@ -296,7 +356,7 @@ export function workouts(app) {
     else if (checks < 3 && now - Math.max(lastMove, talkedAt) > 12000) {
       checks++; lastMove = now;
       if (line) line.quiet(/^(nobody|feet|body|frame)/.test(told) ? "gone" : "still");
-      else if (counter.ready && GO[key] === "down" && shout("idle")) { say(t().idleLine); look("glare"); }
+      else if (counter.ready && GO[key] === "down" && shout("idle")) { say(shown("idle")); look("glare"); }
       else if (counter.ready && GO[key] !== "down") { tone(220, 0.3); say(t().idleMove); look("glare"); } // the recording says "get down"
     }
   };
@@ -328,7 +388,7 @@ export function workouts(app) {
       const left = restLeft(ms);
       countdown(left);
       if (left) return;
-      restUp = true; tone(520, 0.8); music.hold("rest"); cue(t().restOver); say(fill(t().setOf, { n: sess.set + 1, m: sess.sets }));
+      restUp = true; tone(520, 0.8); music.hold("rest"); $("#cue").classList.toggle("long", !$("#team").hidden); cue(t().restOver); say(fill(t().setOf, { n: sess.set + 1, m: sess.sets }));
       note("rest over");
     }
   };
@@ -340,11 +400,11 @@ export function workouts(app) {
     for (const part of $("#workout").children) if (part !== el && part.id !== "work") /** @type {HTMLElement} */ (part).inert = !!kind;
     el.hidden = !kind;
     if (kind) {
-      const view = panel(kind, { w: t(), set: sess.set, sets: sess.sets, left: sess.target - sess.done, calm: hurtToday });
+      const view = panel(kind, { w: t(), set: sess.set, sets: sess.sets, left: sess.target - sess.done, calm: hurtToday, who: speaking });
       el.className = view.colour; el.innerHTML = view.html; el.scrollTop = 0;
       el.querySelector("h2").focus({ preventScroll: true });
     } else { el.innerHTML = ""; lastMove = talkedAt = performance.now(); }
-    tell();
+    tell(); team();
   };
   const pause = () => {
     if (!on || cover || sess.phase === "done") return;
@@ -384,29 +444,50 @@ export function workouts(app) {
     else navigator.wakeLock?.request("screen").then((lock) => (awake = lock), () => {});
   });
 
+  $("#team").onclick = (e) => {
+    const who = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-who]"))?.dataset.who;
+    if (!who || !line || called) return;
+    called = who; note(`you called ${who}`); line.callIn(who); team();
+    setTimeout(() => { if (called === who) { called = ""; team(); } }, 6000); // nobody came: you can tap again
+  };
+
   const listen = () => {
     return (m) => {
+      if (cheering) return cheer(m);
+      if (m.type === "floor") return takeOver(m);
+      if (m.type === "memory") { const { type, ...rest } = m; memory = rest; if (rest.floor !== stage.who) { stage.is(rest.floor); wear(stage.who); team(); } return; }
       if (m.type === "heard" && m.final) lastHeard = m.text;
       if (m.type !== "timing") talkedAt = performance.now();
       if (m.type === "state") m.state === "listening" ? music.release("him") : music.hold("him");
       if (m.type === "heard" && sung < 2) music.hold("you", 2500);
       if (m.type === "skip" && music.song) sung++; else if (m.type === "say") sung = 0;
-      if (m.type === "state") { if (m.state !== "thinking") $("#ear").textContent = t()[m.state]; }
-      else if (m.type === "ready") { line?.rep("counted", sess.totals.counted, sess.totals.refused); sent = ""; tell(); tellSong(); }
+      if (m.type === "state") { if (m.state !== "thinking" && !noteTimer) $("#ear").textContent = t()[m.state]; }
+      else if (m.type === "ready") { if (memory) aside(t().backOnLine); line?.rep("counted", sess.totals.counted, sess.totals.refused); sent = ""; tell(); tellSong(); }
       else if (m.type === "song") { if (cover !== "hurt" && music.order(m)) { note(`Ustad: song ${m.do}${m.by ? ` ${m.by} s` : ""}${m.id ? ` ${music.song.title}` : ""}. Last heard: ${lastHeard}`); if (m.do === "jump") say(`${m.by > 0 ? "⏩ +" : "⏪ −"}${Math.abs(m.by)} s`); } }
-      else if (m.type === "heard") $("#ear").textContent = m.text;
+      else if (m.type === "heard") { clearTimeout(noteTimer); noteTimer = 0; $("#ear").textContent = m.text; }
       else if (m.type === "help") emergency(m.text);
       else if (m.type === "say") {
         if (m.kind && cover !== "hurt") { note(`paused, he thought you were hurt. Heard: ${lastHeard}`); hurt(); }
         else if (m.kind) music.hold("hurt");
+        if (m.who && trainerOf(m.who) === m.who) { wear(m.who); team(); }
         say(m.text);
       }
       else if (m.type === "over") {
-        note(`call ended: ${m.reason || (m.again ? "dropped" : "you tapped Stop")}`); line = null; back = m.again && performance.now() - connectedAt > 10_000; // not in a loop, each try costs a minute
-        $("#ear").textContent = t().callEnded; music.release("him"); music.release("you");
-        if (on && m.reason && !back) say(`${t().reasons[m.reason] ?? m.reason} ${t().stillCount}`); // gone for good: say so
+        note(`call ended: ${m.reason || (m.again ? "dropped" : "you tapped Stop")}`); line = null; called = "";
+        const lasted = performance.now() - connectedAt;
+        if (lasted > LASTED) tries = 0; // not in a loop, each try costs a minute
+        const next = on ? comeBack({ reason: m.reason, again: m.again, lasted, tries }) : "";
+        back = next === "rep"; team(); clearTimeout(noteTimer); noteTimer = 0;
+        $("#ear").textContent = next === "now" ? t().reasons[DROPPED] : t().callEnded; music.release("him"); music.release("you");
+        if (next === "now") { tries++; redial(); }
+        else if (on && m.reason && !back) say(`${t().reasons[m.reason] ?? m.reason} ${t().stillCount}`); // gone for good: say so
       }
     };
+  };
+  /** Once, by himself, as soon as there is internet. */
+  const redial = () => {
+    const id = workout, go = () => { if (on && id === workout) connect(); };
+    if (navigator.onLine === false) addEventListener("online", () => setTimeout(go, 800), { once: true }); else setTimeout(go, 800);
   };
   let helpAt = 0;
   const emergency = (text) => {
@@ -424,9 +505,9 @@ export function workouts(app) {
     ringing = true; back = false;
     const id = workout;
     try {
-      const l = await call({ sound, mic: new MediaStream(media.getAudioTracks()), lang: voiceOf(app.lang()), mind: app.mind, ex: key, on: listen() });
+      const l = await call({ sound, mic: new MediaStream(media.getAudioTracks()), lang: voiceOf(app.lang()), mind: app.mind, ex: key, start: { trainer: stage.main, answers: prefs.answers, user: myNumber(), ...(memory && { resume: memory }) }, on: listen() });
       if (!on || id !== workout) return l.hangUp();
-      line = l; sent = ""; connectedAt = performance.now(); $("#ear").hidden = false; $("#ear").textContent = t().listening;
+      line = l; sent = ""; connectedAt = performance.now(); $("#ear").hidden = false; if (!memory) $("#ear").textContent = t().listening; team();
     } catch { say(`${t().cantHear} ${t().stillCount}`); }
     finally { ringing = false; }
   };
@@ -438,7 +519,7 @@ export function workouts(app) {
     if (!id || !(counted + refused)) return null;
     prefs.last = { counted, key, ...(hurtToday && { hurt: true }) }; prefs.lifted[key] = plan.kilos; keep();
     record({ key, sets: sess.totals.sets, counted, kilos: ex.mode === "gym" ? plan.kilos : 0 }, new Date());
-    return save({ workout: id, exercise: key, seconds: Math.round(total.ms / 1000), counted, refused });
+    return save({ workout: id, exercise: key, seconds: Math.round(total.ms / 1000), counted, refused, ...(stage.switches.length && { switches: stage.switches }) });
   };
   addEventListener("pagehide", () => { if (on) bank()?.catch(() => {}); });
 
@@ -456,15 +537,44 @@ export function workouts(app) {
     }, 1000);
   };
 
+  /** A new record: everyone gets a line. Anything else, and he hangs up as he always did. */
+  const celebrate = (call, saving, totals) => {
+    const mine = (cheering = { call, sound, spoke: false, timer: setTimeout(hush, 2500) });
+    call.enough();
+    Promise.resolve(saving).then(({ last, best }) => {
+      if (cheering !== mine) return;
+      if (finishLine({ ...totals, last, best }) !== "record") return hush();
+      clearTimeout(mine.timer); mine.timer = setTimeout(hush, 30_000); mine.asked = true;
+      call.record(totals.counted, best);
+    }).catch(() => { if (cheering === mine) hush(); });
+  };
+  const cheer = (m) => {
+    if (cheering.closing) return;
+    if (m.type === "help") { hush(); return emergency(m.text); }
+    if (m.type === "over" || (m.type === "say" && m.kind)) return hush();
+    if (!cheering.asked) return;
+    if (m.type === "say") { cheering.spoke = true; app.cheer(trainerOf(m.who), m.text); }
+    else if (m.type === "state" && cheering.spoke) { clearTimeout(cheering.quiet); if (m.state === "listening") cheering.quiet = setTimeout(hush, 3000); }
+  };
+  /** Everyone stops, and the line closes. */
+  const hush = () => {
+    if (!cheering || cheering.closing) return;
+    const { call, sound: theirs, timer, quiet } = cheering;
+    cheering = { closing: true }; clearTimeout(timer); clearTimeout(quiet);
+    call.hangUp(); theirs.close().catch(() => {}); cheering = null;
+  };
+
   const finishUp = () => {
     if (!on) return;
     const totals = sess.totals, lastKilos = prefs.lifted[key], sore = hurtToday;
     const saving = bank();
     note(health());
     note(`${Math.round((1000 * frames) / (performance.now() - startedAt))} pictures a second, froze ${froze} times`);
-    on = back = false; line?.hangUp(); line = null; setCover(""); music.stop(); $("#next").hidden = true;
+    const best = line && !sore && totals.counted ? line : null; // he stays on the line only until we know if it's a record
+    if (best) celebrate(best, saving, { ...totals, gap, kilos: plan.kilos, lastKilos }); else line?.hangUp();
+    on = back = false; line = null; memory = null; came(""); setCover(""); music.stop(); $("#next").hidden = true;
     media?.getTracks().forEach((track) => track.stop()); media = null;
-    $("video").srcObject = null; sound.close(); awake?.release();
+    $("video").srcObject = null; if (!best) sound.close(); awake?.release();
     $("#guide").hidden = $("#cue").hidden = $("#ear").hidden = $("#figure").hidden = true; $("#view").dataset.frame = "";
     if (!(totals.counted + totals.refused) && !sore) return app.left();
     app.done({ ...totals, key, plan, hurt: sore, gap, lastKilos, saving });
@@ -473,7 +583,10 @@ export function workouts(app) {
   /** Call this inside a tap: the sound, the song and the camera all need one. @param {string} exercise @param {import("./exercises.js").Plan} chosen */
   const start = async (exercise, chosen) => {
     if (on || starting) return;
-    starting = true;
+    starting = true; hush();
+    const was = stage.main;
+    stage = floor(prefs.trainer); memory = null; tries = 0; called = ""; came(""); clearTimeout(noteTimer); noteTimer = 0;
+    if (stage.main !== was) music.taste(songsOf(stage.main));
     key = exercise; ex = EXERCISES[key]; plan = chosen; squatting = key === "squat" || key === "barbell-squat";
     sess = session(plan); watch.reset(); total.reset(); hurtToday = false; cover = ""; sent = ""; restUp = false;
     // The workout comes on screen first, so the song's player is in view when it starts.
@@ -485,7 +598,7 @@ export function workouts(app) {
     $("#figure").hidden = true;
     $("#figure").innerHTML = figure(ex.figure, 0, { gym: ex.mode === "gym" }); // the position to start in
     $("#pages [data-page='1']").textContent = t().cameraPage;
-    draw(); app.paint(el); mood = ""; look("glare"); say(t().starting);
+    mood = ""; wear(stage.who); draw(); app.paint(el); look("glare"); say(t().starting);
     $("#go").disabled = $("#pause").disabled = true;
     sound = new AudioContext(); // inside the tap, or iPhones stay silent
     turn(1); // the camera first, so you can find your spot
@@ -498,7 +611,7 @@ export function workouts(app) {
       for (const name in voices) delete voices[name];
       if (!seeing && navigator.onLine === false) throw Object.assign(new Error("offline"), { name: "Offline" });
       media = await navigator.mediaDevices.getUserMedia({ audio, video }).catch(() => navigator.mediaDevices.getUserMedia({ video })); // no mic: he can still count
-      SPOKEN.forEach(load);
+      loadVoice(stage.who);
       $("video").srcObject = new MediaStream(media.getVideoTracks()); await $("video").play();
       awake = await navigator.wakeLock?.request("screen").catch(() => null);
       counter = repCounter(key); skips = []; seenHeld = 0; moment = moods(); log.length = checks = 0; seenAt = frames = froze = 0; startedAt = performance.now(); workout = crypto.randomUUID();
@@ -529,6 +642,7 @@ export function workouts(app) {
 
   return {
     start,
+    hush,
     log,
     /** Words on the parts that are always there. */
     dress() {

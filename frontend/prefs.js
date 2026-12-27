@@ -1,12 +1,13 @@
-// What this phone remembers: language, the three answers, the last count, the plan, the days you came, what you did on each, and the days you showed someone.
-// Only the exercise and the counts go to the server. Storage can be blocked (private browsing); then it lasts as long as the page does.
+// What this phone remembers: language, your trainer, the three answers, the last count, the plan, the days you came, what you did on each, and the days you showed someone.
+// The exercise, the counts and who came in go to the server; your trainer and answers go along while you talk. Storage can be blocked (private browsing); then it lasts as long as the page does.
+import { trainerOf } from "./trainers.js";
 import { EXERCISES, RANGE, RETIRED, STEP, firstPlan } from "./exercises.js";
 const KEY = "ustad.phone", MOST = 400; // days kept, and workouts in the log
 /** @typedef {import("./exercises.js").Plan} Plan */
 /** @typedef {{ counted: number, key?: string, hurt?: boolean }} Last */
 /** One finished workout. `counted` is reps, or seconds held. */
 /** @typedef {{ day: string, key: string, sets: number, counted: number, kilos: number }} Entry */
-/** @typedef {{ lang?: string, met?: boolean, answers: Record<string, number>, last?: Last, plan: { key: string }, plans: Record<string, Plan>, days: string[], lifted: Record<string, number>, stars: string[], shared?: number, log: Entry[], board?: boolean }} Prefs */
+/** @typedef {{ lang?: string, met?: boolean, answers: Record<string, number>, last?: Last, plan: { key: string }, plans: Record<string, Plan>, days: string[], lifted: Record<string, number>, stars: string[], shared?: number, log: Entry[], board?: boolean, trainer?: string }} Prefs */
 
 const empty = () => ({ answers: {}, plan: { key: "squat" }, plans: {}, days: [], lifted: {}, stars: [], log: [] });
 /** Whatever was saved, even by an older version, in the shape we use now. @param {any} saved @returns {Prefs} */
@@ -16,6 +17,7 @@ export function restore(saved) {
   p.log = p.log.filter((/** @type {any} */ e) => e && typeof e.day === "string" && (Object.hasOwn(EXERCISES, e.key) || Object.hasOwn(RETIRED, e.key))); // what you did stays done
   if (Object.hasOwn(RETIRED, p.plan.key)) p.plan = { key: RETIRED[p.plan.key] };
   if (!Object.hasOwn(EXERCISES, p.plan.key)) p.plan = { key: "squat" };
+  if (p.trainer !== undefined) p.trainer = trainerOf(p.trainer);
   return p;
 }
 

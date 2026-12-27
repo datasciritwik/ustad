@@ -36,7 +36,17 @@ const cases = [
     assert.match(draw("ready", { key: "lateral-raise" }), /Facing you/);
     assert.match(draw("ready", { key: "plank" }), /only while you hold it/);
   }],
-  ["settings can delete", () => assert.deepEqual(acts(draw("settings")), ["answers", "back", "forget", "home", "language", "privacy"])],
+  ["four trainers to choose from, a name and a line each, yours pressed", () => {
+    const html = draw("trainer", { who: "mummy" });
+    assert.deepEqual([...html.matchAll(/data-who="(\w+)"/g)].map((m) => m[1]), ["ustad", "fauji", "mummy", "yaar"]);
+    assert.match(html, /data-who="mummy"[^>]*aria-pressed="true"/);
+    assert.equal(html.match(/aria-pressed="true"/g).length, 1);
+    assert.equal(html.match(/<small>[^<]+<\/small>/g).length, 4);
+  }],
+  ["his face around the workout is the trainer you chose", () => {
+    for (const name of ["home", "ready", "question", "reply"]) assert.notEqual(draw(name, { who: "yaar" }).replace(/face\d+/g, ""), draw(name).replace(/face\d+/g, ""), name);
+  }],
+  ["settings can delete", () => assert.deepEqual(acts(draw("settings")), ["answers", "back", "forget", "home", "language", "privacy", "trainer"])],
   ["the month starts on Monday and counts its days", () => {
     const html = draw("attendance", { days: ["2026-12-31", "2027-01-04", "2027-01-20"] });
     assert.match(html, /2 days this month/);

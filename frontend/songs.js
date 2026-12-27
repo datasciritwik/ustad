@@ -1,36 +1,39 @@
 // The songs, and when they may play. YouTube's own player does the playing.
-/** @typedef {{ id: string, title: string, by: string }} Song */
+/** `for`: whose taste it is, besides Ustad's: f Fauji, m Mummy, y Yaar. @typedef {{ id: string, title: string, by: string, for?: string }} Song */
 /** Workout songs only, checked by hand. @type {Song[]} */
 export const SONGS = [
   { id: "sWTLNHPrRrk", title: "Sultan", by: "Sukhwinder Singh" },
-  { id: "OQVU_cJdxxU", title: "Chak De India", by: "Sukhwinder Singh" },
-  { id: "TDF_KVcC4Qg", title: "Kar Har Maidaan Fateh", by: "Sukhwinder Singh" },
-  { id: "_r8k7tXvDuQ", title: "Ziddi Dil", by: "Vishal Dadlani" },
+  { id: "OQVU_cJdxxU", title: "Chak De India", by: "Sukhwinder Singh", for: "f" },
+  { id: "TDF_KVcC4Qg", title: "Kar Har Maidaan Fateh", by: "Sukhwinder Singh", for: "m" },
+  { id: "_r8k7tXvDuQ", title: "Ziddi Dil", by: "Vishal Dadlani", for: "m" },
   { id: "Oyu1myRjhZg", title: "Zinda", by: "Siddharth Mahadevan" },
   { id: "bp-KoLN-6G0", title: "Dangal", by: "Daler Mehndi" },
-  { id: "hLar2soqAlc", title: "Malhari", by: "Vishal Dadlani" },
-  { id: "UBhXquUhomY", title: "Apna Time Aayega", by: "Ranveer Singh, DIVINE" },
+  { id: "hLar2soqAlc", title: "Malhari", by: "Vishal Dadlani", for: "y" },
+  { id: "UBhXquUhomY", title: "Apna Time Aayega", by: "Ranveer Singh, DIVINE", for: "y" },
   { id: "4882Hi-TtHM", title: "Get Ready To Fight", by: "Benny Dayal" },
   { id: "Jo-R_DYhrQM", title: "Jee Karda", by: "Divya Kumar" },
-  { id: "AgbS2WsZK_A", title: "Khalibali", by: "Shivam Pathak" },
+  { id: "AgbS2WsZK_A", title: "Khalibali", by: "Shivam Pathak", for: "y" },
   { id: "uyLDzc0V0OU", title: "Brothers Anthem", by: "Vishal Dadlani" },
-  { id: "3IIaOLK2aNY", title: "Challa", by: "Romy" },
-  { id: "cR-1jP33kqA", title: "Lakshya", by: "Shankar Mahadevan" },
+  { id: "3IIaOLK2aNY", title: "Challa", by: "Romy", for: "f" },
+  { id: "cR-1jP33kqA", title: "Lakshya", by: "Shankar Mahadevan", for: "f" },
   { id: "IoAEPxv2ZHA", title: "Ghamand Kar", by: "Sachet-Parampara" },
   { id: "4wlePfO-fps", title: "Dhaakad", by: "Raftaar" },
-  { id: "c3P3lKFqYYM", title: "Mundian To Bach Ke", by: "Panjabi MC" },
-  { id: "RBPAiikfT58", title: "Singh Is Kinng", by: "Snoop Dogg, RDB" },
-  { id: "_d5fP57qc34", title: "Jagga Jiteya", by: "Daler Mehndi" },
-  { id: "CGlVHsCbbSQ", title: "Rang De Basanti", by: "Daler Mehndi" },
-  { id: "FGjQIHVUECk", title: "Kandhon Se Milte Hain Kandhe", by: "Sonu Nigam" },
-  { id: "x5fYTPvrz4g", title: "Manzar Hai Yeh Naya", by: "Shantanu Sudame" },
-  { id: "xwwAVRyNmgQ", title: "Jai Ho", by: "A.R. Rahman" },
-  { id: "bmyv0nRkDmc", title: "Aashayein", by: "KK, Salim Merchant" },
-  { id: "mzxHflxI-es", title: "Zindagi Ek Safar Hai Suhana", by: "Kishore Kumar" },
-  { id: "eEeX2QMlSlo", title: "Yun Hi Chala Chal", by: "Udit Narayan" },
-  { id: "jCEdTq3j-0U", title: "Gallan Goodiyaan", by: "From Dil Dhadakne Do" },
-  { id: "k4yXQkG2s1E", title: "Kala Chashma", by: "Amar Arshi, Badshah" },
+  { id: "c3P3lKFqYYM", title: "Mundian To Bach Ke", by: "Panjabi MC", for: "y" },
+  { id: "RBPAiikfT58", title: "Singh Is Kinng", by: "Snoop Dogg, RDB", for: "y" },
+  { id: "_d5fP57qc34", title: "Jagga Jiteya", by: "Daler Mehndi", for: "f" },
+  { id: "CGlVHsCbbSQ", title: "Rang De Basanti", by: "Daler Mehndi", for: "f" },
+  { id: "FGjQIHVUECk", title: "Kandhon Se Milte Hain Kandhe", by: "Sonu Nigam", for: "f" },
+  { id: "x5fYTPvrz4g", title: "Manzar Hai Yeh Naya", by: "Shantanu Sudame", for: "f" },
+  { id: "xwwAVRyNmgQ", title: "Jai Ho", by: "A.R. Rahman", for: "f" },
+  { id: "bmyv0nRkDmc", title: "Aashayein", by: "KK, Salim Merchant", for: "m" },
+  { id: "mzxHflxI-es", title: "Zindagi Ek Safar Hai Suhana", by: "Kishore Kumar", for: "m" },
+  { id: "eEeX2QMlSlo", title: "Yun Hi Chala Chal", by: "Udit Narayan", for: "m" },
+  { id: "jCEdTq3j-0U", title: "Gallan Goodiyaan", by: "From Dil Dhadakne Do", for: "my" },
+  { id: "k4yXQkG2s1E", title: "Kala Chashma", by: "Amar Arshi, Badshah", for: "y" },
 ];
+
+/** What plays when this trainer runs the workout. Ustad likes them all. @param {string} who */
+export const songsOf = (who) => { const own = SONGS.filter((s) => s.for?.includes(who[0])); return own.length && who !== "ustad" ? own : SONGS; };
 
 /** A new order each workout, and no song twice until all have played. @param {() => number} random */
 export function* shuffled(songs = SONGS, random = Math.random) {
@@ -83,6 +86,8 @@ export function jukebox(player, { songs = shuffled(), show = () => {}, stuck = (
     start() { on = true; broken = 0; quiet.clear(); if (refused) return gone(); show(song); start(); },
     stop() { on = playing = false; cancel(resume); cancel(watch); for (const t of quiet.values()) cancel(t); quiet.clear(); stuck(false); player.pause(); next(); },
     next() { broken = 0; next(); },
+    /** Another trainer's songs from now on. Call it before the workout starts. @param {Song[]} list */
+    taste(list) { songs = shuffled(list); if (!list.includes(song)) next(); },
     /**
      * Ustad at the controls. It only moves things: a song still waits until nobody is talking.
      * @param {{ do: string, id?: string, by?: number }} order @returns {boolean} whether anything changed

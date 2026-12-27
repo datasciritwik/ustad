@@ -13,8 +13,9 @@ h1:focus { outline: none; } /* focused on each new screen for screen readers; it
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .f { display: block; width: 100%; height: 100%; }
 
-.R { --bg: #f22f1d; --on: #fff; --i: #0d0c0c; --acc: #f22f1d; --b: #0d0c0c; --bt: #fff; --ln: #ffffff55; }
-.K { --bg: #0d0c0c; --on: #fff; --i: #f22f1d; --acc: #0d0c0c; --b: #fff; --bt: #0d0c0c; --ln: #ffffff33; }
+/* --a, --ink and --over are the trainer's: his colour, the dark on it, and the words over it. */
+.R { --bg: var(--a, #f22f1d); --on: var(--over, #fff); --i: var(--ink, #0d0c0c); --acc: var(--a, #f22f1d); --b: var(--ink, #0d0c0c); --bt: #fff; --ln: color-mix(in srgb, var(--on) 33%, transparent); }
+.K { --bg: #0d0c0c; --on: #fff; --i: var(--a, #f22f1d); --acc: #0d0c0c; --b: #fff; --bt: #0d0c0c; --ln: #ffffff33; }
 .W { --bg: #fff; --on: #0d0c0c; --i: #0d0c0c; --acc: #fff; --b: #0d0c0c; --bt: #fff; --ln: #0d0c0c22; }
 
 /* Screens around the workout */
@@ -174,11 +175,11 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
 .W:not(.cam) #count { color: #0d0c0c; text-shadow: none; }
 /* How low you are. His moustache rides down with you; touch the white floor and it all turns white. */
 #guide { --p: 0; position: relative; justify-self: start; width: 48px; background: rgb(13 12 12 / .6); }
-#fill { position: absolute; inset: 0 0 16%; background: #f22f1d; transform: scaleY(var(--p)); transform-origin: top; }
+#fill { position: absolute; inset: 0 0 16%; background: var(--a, #f22f1d); transform: scaleY(var(--p)); transform-origin: top; }
 #floor { position: absolute; inset: 84% 0 0; background: #fff; }
 #rider { --i: #fff; position: absolute; top: max(14px, var(--p) * 84%); left: 1px; width: 46px; transform: translateY(-50%); filter: drop-shadow(0 0 2px #0d0c0c); }
 #rider svg { display: block; width: 100%; }
-.low #fill { background: #fff; } .low #rider { --i: #f22f1d; }
+.low #fill { background: #fff; } .low #rider { --i: var(--a, #f22f1d); }
 .R #guide { background: #0d0c0c; }
 #cue { grid-area: cue; z-index: 2; display: flex; align-items: center; height: clamp(66px, 18vw, 128px); padding: 0 14px; background: var(--bg); color: var(--on); font-size: clamp(42px, 13vw, 92px); font-weight: 900; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
 .low #cue { background: #fff; color: #0d0c0c; }
@@ -220,6 +221,16 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
   .panel:not(:has(#fine:not([hidden]))) #say.long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
   .panel:not(:has(#fine:not([hidden]))) #ear { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Choosing a trainer: four faces, each in their own colour. */
+.four { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 10px; }
+.one { display: flex; flex-direction: column; min-height: 0; padding: 10px 12px 12px; border: 5px solid var(--bg); border-radius: 22px; background: var(--bg); color: var(--on); text-align: left; }
+.one .f { flex: 1 1 0; min-height: 0; margin-bottom: 6px; }
+.one b { font-size: 22px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; }
+.one small { font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+.one[aria-pressed="true"] { border-color: #0d0c0c; box-shadow: inset 0 0 0 3px #fff; }
+.on-trainer .hd h1 { font-size: min(40px, 9.6vw, 5.4vh); }
+#cheer { display: block; min-height: 1.35em; font-size: 20px; font-weight: 850; line-height: 1.25; }
 
 /* Someone needs help: nothing else matters, so it covers everything until they close it. */
 #help { position: fixed; inset: 0; z-index: 9; overflow-y: auto; padding: 32px 24px; background: #fff; color: #0d0c0c; display: flex; flex-direction: column; justify-content: safe center; gap: 20px; }
@@ -302,7 +313,13 @@ video { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-wi
   .ctl { padding: 2px 14px 12px; }
   .panel:has(#fine:not([hidden])) .strip { flex: 1 1 0; } .panel:has(#fine:not([hidden])) .ctl { flex: none; }
 }
+@media (orientation: landscape) and (min-width: 640px) {
+  .four { grid-template-columns: repeat(4, 1fr); }
+  .one b { font-size: 26px; } .one small { font-size: 16px; }
+}
 @media (orientation: landscape) and (max-height: 500px) {
+  .on-settings .bd { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  .one { padding: 6px 10px 8px; } .one b { font-size: 18px; } .one small { font-size: 13px; }
   .top { min-height: 44px; }
   h1 { font-size: 8.6vh; }
   .co .top { padding-top: 0; }

@@ -5,13 +5,17 @@ import { figure, STILL } from "./figure.js";
 import { proudLine } from "./finish.js";
 import { bestOf, countedDays, homeLine, streakOf } from "./greet.js";
 import { dayOf, sumsOf } from "./prefs.js";
+import { nameOf } from "./floor.js";
 import { VIEW } from "./reps.js";
 import { canSend, videoType } from "./share.js";
+import { TRAINERS, TRAINER_IDS } from "./trainers.js";
 import { LANGS, WORDS, fill, words } from "./words.js";
 
 const act = (name, label, cls = "q", more = "") => `<button type="button" class="${cls}" data-act="${name}"${more}>${label}</button>`;
-/** One layout: stacked on a phone, the big picture (his face, or `art`) beside the words when the screen is wide. */
-const page = ({ colour, top = "", title, sub = "", mood = null, art = mood ? face(mood) : "", body = "", end = "", titleAttrs = "", kind = "", name = "" }) => ({
+/** Someone's colours, for CSS. @param {import("./trainers.js").TrainerId} who */
+export const coloursOf = (who) => { const { accent, ink, on } = TRAINERS[who]; return `--a:${accent};--ink:${ink};--over:${on}`; };
+/** One layout: stacked on a phone, the big picture (`who`'s face, or `art`) beside the words when the screen is wide. */
+const page = ({ colour, top = "", title, sub = "", mood = null, who = "ustad", art = mood ? face(mood, who) : "", body = "", end = "", titleAttrs = "", kind = "", name = "" }) => ({
   colour, faced: !!art,
   html: `${art ? `<div class="fa${kind ? ` ${kind}` : ""}">${art}</div>` : ""}<div class="co${name ? ` on-${name}` : ""}"><div class="top">${top}</div><div class="hd"><h1 tabindex="-1"${titleAttrs}>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>${body ? `<div class="bd${kind && !art ? ` ${kind}` : ""}">${body}</div>` : ""}${end ? `<div class="end">${end}</div>` : ""}</div>`,
 });
@@ -65,29 +69,38 @@ export const SCREENS = {
       end: act("lang-done", `<span lang="${tag(lang)}">${w.go}</span>`, "go"),
     });
   },
-  question: ({ lang, step, answers }) => {
+  /** Four faces, one line each. First time, or from Settings. */
+  trainer: ({ lang, who = "ustad", met }) => {
+    const w = words(lang);
+    return page({
+      colour: "W", kind: "fill", name: "trainer", top: act("back", w.back), title: w.trainerTitle, sub: w.trainerSub,
+      body: `<div class="four">${TRAINER_IDS.map((id) => act("trainer-pick", `${face(id === "yaar" ? "proud" : id === "mummy" ? "worry" : "glare", id)}<b>${nameOf(id, lang)}</b><small>${w.trainerLines[id]}</small>`, "one R", ` data-who="${id}" style="${coloursOf(id)}" aria-pressed="${id === who}"`)).join("")}</div>`,
+      end: act("trainer-done", met ? w.planDone : w.chalo, "go"),
+    });
+  },
+  question: ({ lang, step, answers, who }) => {
     const w = words(lang), key = QUESTIONS[step];
     return page({
-      colour: "W", title: w[key], sub: w[`${key}Sub`], mood: key === "often" ? "doubt" : "glare",
+      colour: "W", title: w[key], sub: w[`${key}Sub`], mood: key === "often" ? "doubt" : "glare", who,
       top: `${act("back", w.back)}<span class="sp"><span>${fill(w.of, { n: step + 1 })}</span>${act("skip", w.skip)}</span>`,
       body: w[`${key}Options`].map((o, n) => act("answer", `<b>${o}</b>`, "li", ` data-n="${n}" aria-pressed="${answers[key] === n}"`)).join(""),
     });
   },
-  reply: ({ lang, answers }) => {
+  reply: ({ lang, answers, who }) => {
     const w = words(lang), stops = answers.stops, goal = w.goalOptions[answers.goal];
     return page({
-      colour: "R", top: act("back", w.back), title: w.replies[stops ?? 4], mood: stops === 3 ? "proud" : "glare",
+      colour: "R", top: act("back", w.back), title: w.replies[stops ?? 4], mood: stops === 3 ? "proud" : "glare", who,
       sub: goal ? fill(w.goalWas, { goal }) : w.answerLater,
       end: act("chalo", w.chalo, "go"),
     });
   },
   home: (view) => {
-    const { lang, last, days = [], entries = [], today = new Date(), failed } = view, w = words(lang), { key, ex, plan } = planned(view), { line, n } = homeLine({ last, days, today });
+    const { lang, last, days = [], entries = [], today = new Date(), failed, who } = view, w = words(lang), { key, ex, plan } = planned(view), { line, n } = homeLine({ last, days, today });
     const streak = streakOf(countedDays(days, entries), today), did = todayLine(w, entries, dayOf(today));
     const run = streak >= 2 || did ? act("attendance", `${streak >= 2 ? `<b>${streak}</b>` : ""}<span>${streak >= 2 ? `<strong>${w.runMany}</strong>` : ""}${did ? `<small>${did}</small>` : ""}</span>`, "li run") : "";
     return page({
       colour: "R", name: "home", top: `<span>${w.app}</span>${last ? `<span>${fill(w.lastCount, { n: last.counted })}</span>` : ""}`,
-      title: fill(w[line], { n: n ?? 0 }), mood: line === "homePain" ? "worry" : line === "homeGap" ? "glare" : streak >= 3 ? "proud" : "doubt",
+      title: fill(w[line], { n: n ?? 0 }), mood: line === "homePain" ? "worry" : line === "homeGap" ? "glare" : streak >= 3 ? "proud" : "doubt", who,
       sub: failedNote(w, failed),
       body: run + link("plan", w.exercise[key], planText(w, ex, plan)) + link("change", w.change),
       end: act("ready", w.start, "go") + `<nav>${act("attendance", w.attendance)}${act("board", w.board)}${act("settings", w.settings)}</nav>`,
@@ -118,11 +131,11 @@ export const SCREENS = {
       end: act("plan-done", w.planDone, "go"),
     });
   },
-  settings: ({ lang, sure, failed }) => {
+  settings: ({ lang, sure, failed, who }) => {
     const w = words(lang);
     return page({
-      colour: "W", top: act("back", w.back), title: w.settings, sub: failedNote(w, failed),
-      body: link("language", w.language, WORDS[lang]?.name) + link("answers", w.answers) + link("privacy", w.privacy) +
+      colour: "W", name: "settings", top: act("back", w.back), title: w.settings, sub: failedNote(w, failed),
+      body: link("language", w.language, WORDS[lang]?.name) + link("trainer", w.trainer, nameOf(who, lang)) + link("answers", w.answers) + link("privacy", w.privacy) +
         `<a class="li" href="https://github.com/datasciritwik/ustad" target="_blank" rel="noopener"><b>${w.code}</b></a>` + link("forget", sure ? w.forgetSure : w.forget),
       end: act("home", w.home, "go"),
     });
@@ -180,14 +193,14 @@ export const SCREENS = {
     });
   },
   /** Only after it's really shared. `n` is how many times before. */
-  proud: ({ lang, n = 0 }) => {
+  proud: ({ lang, n = 0, who }) => {
     const w = words(lang), [title, sub] = w.proud[proudLine(n, w.proud.length)];
-    return page({ colour: "R", name: "proud", kind: "beam", art: face("beaming"), title, sub, end: act("home", w.seeYou, "go") + act("share-again", w.shareAgain) });
+    return page({ colour: "R", name: "proud", kind: "beam", art: face("beaming", who), title, sub, end: act("home", w.seeYou, "go") + act("share-again", w.shareAgain) });
   },
   ready: (view) => {
     const w = words(view.lang), { key, ex } = planned(view), voice = view.talk ? row(w.voice, w.voiceNote) : "", [phone, stand] = placing(w, key);
     return page({
-      colour: "K", top: act("back", w.back), mood: "calm", title: w.readyTitle, sub: ex.holds ? w.readyHold : w.readySub,
+      colour: "K", top: act("back", w.back), mood: "calm", who: view.who, title: w.readyTitle, sub: ex.holds ? w.readyHold : w.readySub,
       body: row(w.video, w.videoNote) + voice + row(w.phone, phone) + row(w.stand, stand) + (ex.mode === "gym" && key !== "barbell-squat" ? `<p class="para">${w.standGym}</p>` : ""),
       end: act("start", w.start, "go"),
     });
@@ -205,18 +218,18 @@ export const SCREENS = {
     const mood = hurt ? "worry" : good ? "proud" : { same: "glare", fewer: "doubt", short: "doubt", early: "doubt", refused: "glare", unsaved: "calm", wait: "calm" }[line];
     const num = (n, word, cls = "") => `<p${cls}><b>${n}</b>${word}</p>`;
     return page({
-      colour: hurt ? "W" : good && line !== "done" ? "R" : "K", name: "finish", top: `<span>${w.app}</span><span>${w.exercise[key]}${ex.mode === "gym" && plan.kilos ? ` · ${fill(w.kg, { n: plan.kilos })}` : ""}</span>`, mood,
-      title: line === "wait" ? w.doneWait : w.finish[line],
+      colour: hurt ? "W" : good && line !== "done" ? "R" : "K", name: "finish", top: `<span>${w.app}</span><span>${w.exercise[key]}${ex.mode === "gym" && plan.kilos ? ` · ${fill(w.kg, { n: plan.kilos })}` : ""}</span>`, mood, who: view.who,
+      title: line === "wait" ? w.doneWait : w.finish[line], sub: line === "record" ? `<span id="cheer" role="status"></span>` : "",
       body: `<div class="nums">${num(counted, ex.holds ? w.secondsDone : w.countedWord)}${refused ? num(refused, w.refusedWord, ' class="no"') : ""}${sets ? num(sets, w.setsDone) : ""}</div><p class="para" id="note" role="status">${note ?? ""}</p>${hurt ? `<p class="para">${w.hurtNote}</p>` : ""}`,
       // After pain the easy button takes you home, not straight into another set, and there is nothing to show off.
       end: (hurt ? act("home", w.home, "go") : act("start", w.again, "go")) + (offer ? act("share", w.showOff, "go two") : "") +
         `<nav>${hurt ? act("start", w.again) : act("home", w.home) + (counted && !offer ? act("share", w.share) : "")}${act("attendance", w.attendance)}${log ? act("copy", w.copy, "q small") : ""}</nav>`,
     });
   },
-  problem: ({ lang, kind, log }) => {
+  problem: ({ lang, kind, log, who }) => {
     const w = words(lang);
     return page({
-      colour: "K", top: act("home", w.back), title: w[kind], sub: w[`${kind}Do`], mood: "worry",
+      colour: "K", top: act("home", w.back), title: w[kind], sub: w[`${kind}Do`], mood: "worry", who,
       end: act("start", w.retry, "go") + act("home", w.home) + (log ? act("copy", w.copy, "q small") : ""),
     });
   },

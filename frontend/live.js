@@ -1,4 +1,5 @@
 // The browser's side of a call: send the mic, play what comes back, and shut up instantly when told.
+import { inTurn } from "./floor.js";
 
 /** Plays pieces of his voice back to back, and can be cut mid-word. @param {AudioContext} sound */
 export function speaker(sound, rate = 24000) {
@@ -20,6 +21,8 @@ export function speaker(sound, rate = 24000) {
   return {
     level, played, cut,
     get turn() { return turn; },
+    /** Ms of sound here that hasn't played yet. */
+    ahead: () => (queued.size ? Math.max(0, next - sound.currentTime) * 1000 : 0),
     /** @param {number} id @param {Int16Array} pcm */
     add(id, pcm) {
       if (id <= stopped || id < turn) return false; // late sound from a turn we've left
@@ -44,14 +47,15 @@ export function speaker(sound, rate = 24000) {
 export const onset = (buffer) => Math.max(0, buffer.getChannelData(0).findIndex((v) => Math.abs(v) > 0.02)) / buffer.sampleRate;
 
 /**
- * @param {{ sound: AudioContext, mic: MediaStream, lang: string, mind?: string, ex?: string, on: (event: any) => void }} options
+ * `start` is the first thing the server hears: your trainer, your answers, and the conversation so far if the line dropped.
+ * @param {{ sound: AudioContext, mic: MediaStream, lang: string, mind?: string, ex?: string, start?: Omit<import("./trainers.js").Start, "type">, on: (event: any) => void }} options
  */
-export async function call({ sound, mic, lang, mind, ex, on }) {
+export async function call({ sound, mic, lang, mind, ex, start, on }) {
   /** @type {WebSocket | undefined} */ let line;
   /** @type {AudioBufferSourceNode | undefined} */ let shouting;
   let over = false;
   await sound.audioWorklet.addModule("/mic.js");
-  const mouth = speaker(sound);
+  const mouth = speaker(sound), heard = inTurn(on, mouth.ahead);
   const ears = new AudioWorkletNode(sound, "mic"), hush = sound.createGain();
   hush.gain.value = 0; // Safari only runs a node that leads to the speakers
   sound.createMediaStreamSource(mic).connect(ears).connect(hush).connect(sound.destination);
@@ -61,13 +65,14 @@ export async function call({ sound, mic, lang, mind, ex, on }) {
     line?.close();
     mouth.cut(Infinity);
     ears.disconnect(); ears.port.close();
-    on({ type: "over", reason, again });
+    heard.see({ type: "over", reason, again });
   };
   const q = new URLSearchParams({ lang, ...(mind && { mind }), ...(ex && { ex }) });
   line = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live?${q}`);
   line.binaryType = "arraybuffer";
   const send = (/** @type {object} */ m) => { if (line?.readyState === 1) line.send(JSON.stringify(m)); };
   const tell = (/** @type {string} */ type, /** @type {number} */ turn) => send({ type, turn, ms: mouth.played() });
+  line.onopen = () => { if (start) send({ type: "start", ...start }); };
   let ready = false;
   ears.port.onmessage = (e) => { if (ready && line?.readyState === 1) line.send(e.data); };
   line.onmessage = ({ data }) => {
@@ -77,10 +82,10 @@ export async function call({ sound, mic, lang, mind, ex, on }) {
     if (m.type === "ready") ready = true;
     else if (m.type === "duck") mouth.level(0.2);
     else if (m.type === "unduck") mouth.level(1);
-    else if (m.type === "stop") { if (mouth.turn === m.turn) tell("played", m.turn); mouth.cut(m.turn); }
+    else if (m.type === "stop") { if (mouth.turn === m.turn) tell("played", m.turn); mouth.cut(m.turn); heard.flush(); }
     else if (m.type === "end") mouth.end(() => tell("done", m.turn));
     else if (m.type === "bye") return hangUp(m.reason, m.again);
-    on(m);
+    heard.see(m);
   };
   line.onclose = () => hangUp(ready ? "He lost the line." : "Ustad can't hear you right now.", ready);
   return {
@@ -92,15 +97,21 @@ export async function call({ sound, mic, lang, mind, ex, on }) {
     interject(buffer, said = "") {
       if (over) return;
       const turn = mouth.turn, ms = mouth.played();
-      mouth.cut(turn);
+      mouth.cut(turn); heard.flush();
       shouting?.stop();
       shouting = sound.createBufferSource();
       shouting.buffer = buffer; shouting.connect(sound.destination); shouting.start(0, onset(buffer));
       send({ type: "interject", turn, ms, lasts: Math.round(buffer.duration * 1000), said });
     },
+    /** The workout is over: whatever he was saying stops here. */
+    enough() { if (!over) { send({ type: "interject", turn: mouth.turn, ms: mouth.played(), lasts: 0, said: "" }); mouth.cut(mouth.turn); heard.flush(); } },
+    /** You tapped someone's face. @param {string} who */
+    callIn: (who) => send({ type: "call", who }),
+    /** More than ever before: they all have something to say. @param {number} counted @param {number} best the most before this */
+    record: (counted, best) => send({ type: "record", counted, best }),
     /** The song, and where it is, so he can control it and knows whose words those are. @param {string} id empty when none can play @param {boolean} [playing] @param {number} [at] seconds @param {number} [length] seconds */
     song: (id, playing = false, at = 0, length = 0) => send({ type: "song", id, playing, at: Math.round(at), length: Math.round(length) }),
-    /** Which set this is and how far along. `done` and `target` are for this set. @param {{ set: number, sets: number, target: number, state: "set" | "rest" | "pause", done: number }} now */
+    /** Which set this is and how far along. `done` and `target` are for this set. @param {{ set: number, sets: number, target: number, state: "set" | "rest" | "pause", done: number, hurt?: boolean }} now `hurt`: something hurt in this workout, so no jokes */
     plan: (now) => send({ type: "plan", ...now }),
     /** Something he may react to. @param {"still" | "gone" | "streak" | "halves" | "slowing"} kind */
     quiet: (kind) => send({ type: "quiet", kind }),
