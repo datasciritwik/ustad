@@ -262,6 +262,12 @@ const MOVES = {
 
 MOVES["weighted-lunge"] = MOVES.lunge;
 
+/** Which joints each exercise must see, and how sure the model must be about elbows, wrists and ankles. @type {Record<string, { need: string, faint: number }>} */
+export const NEEDS = {
+  squat: { need: "shka", faint: 0.5 }, "barbell-squat": { need: "shka", faint: 0.5 },
+  ...Object.fromEntries(Object.entries(MOVES).map(([k, m]) => [k, { need: m.need, faint: m.faint ?? 0.5 }])),
+};
+
 /** @type {Record<string, View>} */
 export const VIEW = { squat: "any", "barbell-squat": "any", ...Object.fromEntries(Object.entries(MOVES).map(([k, m]) => [k, m.view])) };
 /** @type {Record<string, Way>} */
