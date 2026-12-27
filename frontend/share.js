@@ -1,75 +1,94 @@
-// The picture you can send: his face and your numbers. No name, no video, no song.
+// Sending the card: what's written on it, the picture, the video, and the phone's share menu. No name, no camera, no song.
+import { END, HIT, sizeOf } from "./card.js";
 import { EXERCISES } from "./exercises.js";
-import { face } from "./face.js";
+import { tape, thud } from "./sounds.js";
 import { fill, words } from "./words.js";
 
-const W = 1080, H = 1350, EDGE = 84, INK = "#0d0c0c";
-const NAME = "ustad.png";
 export const SITE = "ustad.meetdev.in";
+const HEAD = /** @type {const} */ ({ record: "headRecord", back: "headBack", streak: "headStreak", first: "headFirst", every: "headEvery" });
 
-const asFile = (/** @type {BlobPart} */ blob) => new File([blob], NAME, { type: "image/png" });
-/** Can this browser hand a picture to other apps? */
-export const canSend = () => !!globalThis.navigator?.canShare?.({ files: [asFile("x")] });
-
-/** What's written on the card. @param {{ lang: string, key: string, counted: number, refused?: number, today?: Date }} what */
-export function cardText({ lang, key, counted, refused = 0, today = new Date() }) {
-  const w = words(lang), names = /** @type {Record<string, string>} */ (w.exercise), line = EXERCISES[key].holds ? w.cardSeconds : w.cardReps;
+/**
+ * Everything written on the card, and nothing else goes on it. `days` is the streak, `showed` changes the stamp.
+ * @param {{ lang: string, key: string, counted: number, refused?: number, sets?: number, kilos?: number, head?: keyof typeof HEAD, days?: number, showed?: boolean, today?: Date }} what
+ */
+export function cardText({ lang, key, counted, refused = 0, sets = 0, kilos = 0, head = "every", days = 3, showed = false, today = new Date() }) {
+  // Some browsers have no month names for some languages and print "M01"; English then.
+  const day = (/** @type {string} */ locale) => today.toLocaleDateString(locale, { day: "numeric", month: "long", numberingSystem: "latn" });
+  const date = day(lang === "en" || lang === "hi" ? "en-IN" : `${lang === "od" ? "or" : lang}-IN`);
+  const w = words(lang), names = /** @type {Record<string, string>} */ (w.exercise), ex = EXERCISES[key];
   return {
     number: String(counted),
-    // The number is drawn huge by itself, so the line under it starts after it.
-    line: line.startsWith("{n}") ? line.slice(3).trim() : fill(line, { n: counted }),
-    exercise: names[key],
+    unit: ex.holds ? w.secondsDone : w.repsDone,
+    exercise: [names[key], ex.mode === "gym" && kilos ? fill(w.kg, { n: kilos }) : "", sets ? (sets === 1 ? w.cardSet : fill(w.cardSets, { n: sets })) : ""].filter(Boolean).join(" · "),
     refused: refused ? fill(w.cardRefused, { n: refused }) : "",
-    date: today.toLocaleDateString(lang === "en" || lang === "hi" ? "en-IN" : `${lang === "od" ? "or" : lang}-IN`, { day: "numeric", month: "long" }),
+    headline: fill(w[HEAD[head]], { n: days }),
+    stamp: showed ? w.stampShow : w.stampPass,
+    date: /M\d/.test(date) ? day("en-IN") : date,
     try: w.cardTry, app: w.app, site: SITE,
+    record: head === "record",
   };
 }
 
-/** @param {string} svg @returns {Promise<HTMLImageElement>} */
-const picture = (svg) => new Promise((done, fail) => {
-  const image = new Image();
-  image.onload = () => done(image);
-  image.onerror = () => fail(new Error("face"));
-  image.src = "data:image/svg+xml," + encodeURIComponent(svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="1020"').replaceAll("var(--i)", INK));
-});
-
-/** 1080×1350 PNG. Also fills the preview on the share screen, if it's open. @param {Parameters<typeof cardText>[0]} what @returns {Promise<Blob>} */
-export async function card(what) {
-  const text = cardText(what);
-  const [him] = await Promise.all([picture(face("proud")), document.fonts.load("900 100px Archivo").catch(() => {})]);
-  const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
-  const c = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
-  c.fillStyle = "#f22f1d";
-  c.fillRect(0, 0, W, H);
-  /** One line of text, made smaller until it fits. */
-  const write = (/** @type {string} */ s, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ size, { colour = "#fff", align = "left", weight = 900, room = W - 2 * EDGE } = {}) => {
-    const font = () => (c.font = `${weight} ${size}px Archivo, system-ui, sans-serif`);
-    for (font(); size > 20 && c.measureText(s).width > room; font()) size -= 2;
-    c.fillStyle = colour;
-    c.textAlign = /** @type {CanvasTextAlign} */ (align);
-    c.fillText(s, x, y);
-  };
-  write(text.app, EDGE, 134, 64, { room: 420 });
-  write(text.date, W - EDGE, 134, 42, { align: "right", weight: 700, room: 420 });
-  c.drawImage(him, (W - 620) / 2, 170, 620, 540);
-  write(text.number, EDGE - 10, 960, 300);
-  write(text.line, EDGE, 1054, 76);
-  write(text.exercise, EDGE, 1132, 50, { colour: INK });
-  if (text.refused) write(text.refused, EDGE, 1190, 42, { colour: INK, weight: 700 });
-  write(text.try, EDGE, 1284, 40, { weight: 700, room: 420 });
-  write(text.site, W - EDGE, 1284, 40, { align: "right", room: 480 });
-  const blob = /** @type {Blob} */ (await new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("card"))), "image/png")));
-  const preview = /** @type {HTMLImageElement | null} */ (document.querySelector("#screen img#card"));
-  if (preview) preview.src = URL.createObjectURL(blob);
-  return blob;
-}
+const nameOf = (/** @type {string} */ type) => `ustad.${type.startsWith("video/mp4") ? "mp4" : type.startsWith("video/webm") ? "webm" : "png"}`;
+const asFile = (/** @type {Blob | string} */ blob, type = (typeof blob !== "string" && blob.type) || "image/png") => new File([blob], nameOf(type), { type });
+/** Can this browser hand a file of this type to other apps? */
+export const canSend = (type = "image/png") => !!globalThis.navigator?.canShare?.({ files: [asFile("x", type)] });
 
 /** Opens the phone's share menu. Call it from the tap itself. Resolves false if they closed it. @param {Blob} blob @param {string} text */
 export const send = (blob, text) => navigator.share({ files: [asFile(blob)], text }).then(() => true, (e) => { if (e.name === "AbortError") return false; throw e; });
 
-/** Puts the picture in the downloads. @param {Blob} blob */
+/** Puts it in the downloads. @param {Blob} blob */
 export function saveFile(blob) {
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: NAME });
+  const file = asFile(blob);
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+const canvasFor = (/** @type {string} */ shape) => {
+  const [width, height] = sizeOf(shape);
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  return { canvas, c: /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")) };
+};
+/** The finished card as a PNG. @param {Awaited<ReturnType<typeof import("./card.js").loadCard>>} scene @returns {Promise<Blob>} */
+export function pictureOf(scene) {
+  const { canvas, c } = canvasFor(scene.shape);
+  scene.draw(c, END);
+  return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("card"))), "image/png"));
+}
+
+/** What this browser can record, mp4 first. "" if it can't, and then the video isn't offered. */
+export function videoType() {
+  const Recorder = globalThis.MediaRecorder;
+  if (!Recorder || !globalThis.HTMLCanvasElement?.prototype.captureStream) return "";
+  return ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find((t) => Recorder.isTypeSupported(t)) ?? "";
+}
+export const SECONDS = 5;
+const SLOW = 0.8; // the reveal runs a little slower in the video
+/** Records the reveal. It takes as long as the video is. @param {Parameters<typeof pictureOf>[0]} scene @param {string} type @returns {Promise<Blob>} */
+export function film(scene, type) {
+  const { canvas, c } = canvasFor(scene.shape);
+  scene.draw(c, 0);
+  const sound = tape(), stream = canvas.captureStream(30);
+  for (const track of sound?.stream.getAudioTracks() ?? []) stream.addTrack(track);
+  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6_000_000 }), parts = /** @type {Blob[]} */ ([]);
+  return new Promise((done, fail) => {
+    recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    recorder.onerror = () => fail(new Error("video"));
+    recorder.onstop = () => {
+      for (const track of stream.getTracks()) track.stop();
+      const blob = new Blob(parts, { type: type.split(";")[0] });
+      if (blob.size) done(blob); else fail(new Error("video"));
+    };
+    recorder.start();
+    if (sound) thud(HIT / SLOW, sound);
+    const from = performance.now();
+    const frame = () => {
+      const at = (performance.now() - from) / 1000;
+      if (at >= SECONDS) return recorder.stop();
+      scene.draw(c, at * SLOW); // drawn every frame, even when still: the recorder only takes what's drawn
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
 }

@@ -1,20 +1,20 @@
-/* What the workout adds: sets and targets, the figure that paces you, rest, and the panels that cover it all. */
+/* What the workout adds: sets and targets, the figure of the start position, rest, and the panels that cover it all. */
 #tally { grid-area: stage; z-index: 2; place-self: end; display: flex; flex-direction: column; align-items: flex-end; padding: 0 14px 10px 0; pointer-events: none; color: #fff; text-shadow: 0 2px 24px #000a, 0 0 6px #000a; }
 #tally p { display: flex; align-items: baseline; }
 #setof { margin: 0 0 4px; font-size: 16px; font-weight: 850; }
 #tally #count { display: block; place-self: auto; padding: 0; }
 #target { font-size: 30px; font-weight: 850; margin-left: 4px; }
 .W:not(.cam) #tally { color: #0d0c0c; text-shadow: none; }
-[data-state="ready"] #target, [data-state="rest"] #target { display: none; }
+[data-state="rest"] #target { display: none; }
 #workout:not(.cam)[data-state="rest"] #tally { color: var(--on); text-shadow: none; }
 
-#figure { position: absolute; inset: 8px; color: #a8a4a0; --arm: #fff; z-index: 1; }
-#workout.paced.cam .music { background: none; }
+/* A small picture of where to start, in a corner of the camera. */
+#figure { position: absolute; left: 58px; bottom: 8px; z-index: 2; width: clamp(84px, 26vmin, 160px); aspect-ratio: 1; padding: 6px; border-radius: 14px; background: rgb(13 12 12 / .7); color: #a8a4a0; --arm: #fff; pointer-events: none; }
 #figure .fig { display: block; width: 100%; height: 100%; }
-.paced video { display: none; }
+/* Moves that go up: the line is at the top, and the moustache climbs to it. */
+.upward #guide { transform: scaleY(-1); }
+.upward #rider svg { transform: scaleY(-1); }
 #cue { font-variant-numeric: tabular-nums; }
-/* The bar fills as the figure goes down and back, so you can keep time with it from across the room. */
-.paced[data-state="set"] #cue { background: linear-gradient(to right, #f22f1d calc(var(--t, 0) * 100%), var(--bg) 0); color: #fff; }
 
 @media (orientation: portrait), (max-width: 639px) {
   .strip { flex: 1 0 100%; padding-right: 12px; }
@@ -41,17 +41,14 @@
 @media (orientation: portrait) {
   /* The song keeps the top right corner: the count takes the left one, and the figure stands below both. */
   .cam:not(.nosong) #tally { place-self: start; align-items: flex-start; padding: max(10px, env(safe-area-inset-top)) 0 0 58px; }
-  .cam.paced:not(.nosong) #tally { padding-left: 14px; }
   .cam:not(.nosong) #tally #count { font-size: min(130px, 26vw, 16vh); }
-  .cam #figure { inset: 204px 4px 4px; }
-  .nosong #figure { inset: 8px; }
+  #workout:not(.cam) #figure { display: none; }
 }
 @media (orientation: landscape) and (min-width: 640px) {
   #tally { place-self: start; align-items: flex-start; padding: max(10px, env(safe-area-inset-top)) 0 0 16px; }
   #setof { font-size: 22px; }
   #tally #count { font-size: min(240px, 20vw, 30vh); }
-  #figure { inset: 8px 8px 96px 22%; }
-  .paced #cue { justify-self: stretch; margin-right: 14px; }
+  #figure { left: auto; bottom: auto; top: 10px; right: 62px; width: clamp(96px, 26vmin, 190px); }
   #cover { display: grid; grid-template: "him at" auto "him title" auto "him sub" auto "him said" minmax(0, 1fr) "him choose" auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
   #cover .at { grid-area: at; } #cover h2 { grid-area: title; } #cover .sub { grid-area: sub; } #said { grid-area: said; overflow-y: auto; } .choose { grid-area: choose; }
   #cover .him { grid-area: him; }
@@ -71,4 +68,10 @@
   /* On the song's page the count sits beside the song's name, so each keeps to its side. */
   #workout:not(.cam, .nosong) .np { padding-right: 128px; }
   #workout:not(.cam) #tally #count { font-size: 88px; }
+}
+@media (orientation: portrait) and (max-width: 479px) {
+  /* Two figures don't fit beside the song: the target goes under the count. */
+  .two.cam:not(.nosong) #tally p { flex-direction: column; align-items: flex-start; }
+  .two.cam:not(.nosong) #tally #count { font-size: min(76px, 20vw); }
+  .two.cam:not(.nosong) #target { margin: 0; }
 }

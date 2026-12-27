@@ -17,13 +17,14 @@ export const en = {
   privacyTitle: "What goes where",
   privacyText: [
     "Your video never leaves this device.",
-    "Your language, your answers, your exercise plan with its weights, and the days you came stay on this phone. Our server doesn’t get them.",
+    "Your answers, the weights you lift and your day-by-day list stay on this phone. Our server doesn’t get them.",
     "We save the exercise, your counts, when and for how long, under a random number your browser makes up. No name, email, voice or video.",
     "While he listens, your voice goes to Sarvam. We don’t store it.",
     "Songs come from YouTube and the letters from Google Fonts, so they see your visit.",
+    "If you join the board, everyone sees a made-up name, your streak and days trained. Leaving removes it.",
     "“Delete my results” removes all of it, here and on our server.",
   ],
-  readyTitle: "Camera on?", readySub: "It checks whether each squat counts.",
+  readyTitle: "Camera on?", readySub: "It checks whether each rep counts.",
   video: "Your video", videoNote: "Never leaves this device", voice: "Your voice", voiceNote: "Goes to Sarvam while he listens",
   phone: "Phone", phoneNote: "Knee height or lower", stand: "You", standNote: "Step back until it sees your feet",
   work: "Workout", counted: "Good squats", stop: "Stop", starting: "Starting…", fine: "I feel fine now", nextSong: "Next song", songPage: "Song", cameraPage: "Camera",
@@ -68,9 +69,9 @@ export const en = {
   offline: "No internet.", offlineDo: "He needs it to load. Check your data or Wi-Fi, then try again.",
   // Choosing what to do
   modeTitle: "Where do we sweat today?", gym: "Gym", gymNote: "Weights and machines", cali: "Calisthenics", caliNote: "Just your body",
-  pickTitle: "What are we doing?", seesIt: "He counts it", pacesIt: "He sets the pace",
+  pickTitle: "What are we doing?",
   setsWord: "Sets", repsWord: "Reps in a set", secondsWord: "Seconds in a set", kilosWord: "Kilos", fewer: "Less", more1: "More",
-  planSees: "The camera counts. A half rep doesn’t.", planPaces: "He can’t see this one. Follow his pace, and be honest.", planDone: "Done",
+  planSees: "The camera counts. A half rep doesn’t.", planDone: "Done",
   planReps: "{sets} sets of {n}", planSeconds: "{sets} sets of {n} seconds", kg: "{n} kg", change: "Change exercise",
   exercise: {
     "squat": "Bodyweight squat",
@@ -94,21 +95,26 @@ export const en = {
     "pushdown": "Tricep pushdown",
     "weighted-lunge": "Weighted lunge",
   },
-  // Getting ready when the camera isn't used
-  paceTitle: "Ready?", paceSub: "No camera for this one. He sets the pace.", placePhone: "Where you can see and hear it", standSafe: "Clear some space around you", standGym: "Start with a weight you can control",
+  standGym: "Start with a weight you can control",
   // During the workout
-  setOf: "Set {n} of {m}", getReady: "Get ready", go1: "Go!", hold: "Hold", inTime: "Keep up with him", pause: "Pause",
+  setOf: "Set {n} of {m}", go1: "Go!", hold: "Hold", pause: "Pause",
   pauseTitle: "Who said you could rest?", resume: "Carry on", hurts: "Something hurts",
   quitTitle: "Running away already?", quitNo: "No, I’ll finish", quitYes: "Really stop", leftReps: "{n} left in this set",
   restTitle: "Breathe. Don’t sit down.", nextSet: "Next set", restOver: "Rest is over. Up!", lastSet: "Last set. No excuses.", hurtTitle: "Stop. Rest first.", hurtDo: "No jokes now. Sit down and take it easy.", hurtStop: "End workout",
   // Finishing
   repsDone: "reps", secondsDone: "seconds", setsDone: "sets", kilosDone: "kg",
-  honest: "He couldn’t see these. He’s trusting you.",
   // Attendance
   attendance: "Attendance", daysCame: "{n} days this month", dayCame: "1 day this month", noDays: "Nothing yet this month", attendanceNote: "A filled day means you came. Empty days don’t count against you.", came: "You came", todayWord: "Today", weekdays: ["M", "T", "W", "T", "F", "S", "S"],
-  homeLate: "It’s late. Keep it short, then sleep.", homeGap: "{n} days. I was counting.", homeStreak: "{n} days in a row. It’s becoming a habit.",
+  homeLate: "It’s late. Keep it short, then sleep.", homeGap: "{n} days. I was counting.",
   settings: "Settings",
   // Sharing
-  share: "Share", shareTitle: "Show them.", shareNote: "Only your numbers. No video, no name, no song.", shareSend: "Share the picture", shareSave: "Save the picture", shareSaved: "Saved", shareFailed: "That didn’t work. Try again.",
-  cardReps: "{n} reps. No excuses.", cardSeconds: "{n} seconds. No excuses.", cardRefused: "{n} not counted. He’s strict.", cardTry: "Try him", cardText: "I trained with Ustad today.",
+  share: "Share", shareTitle: "Show them.", shareNote: "Only your numbers. No video, no name, no song.", shareSend: "Share the picture", shareSave: "Save the picture", shareSaved: "Saved. Now show someone.", shareFailed: "That didn’t work. Try again.",
+  cardRefused: "{n} not counted. He’s strict.", cardTry: "Try him", cardText: "I trained with Ustad today.",
+  headRecord: "My best so far.", headBack: "I came back.", headStreak: "{n} days in a row.", headFirst: "Day one. Done.", headEvery: "Every rep counted by Ustad.", stampPass: "Passed by Ustad", stampShow: "Showed up", cardSet: "1 set", cardSets: "{n} sets", showOff: "Show this off", shapeStory: "Story", shapePost: "Post", shapeLabel: "Shape", film: "Make a video", filming: "Making it…", filmSend: "Share the video", filmSave: "Save the video", seeYou: "See you tomorrow", shareAgain: "Share again", starred: "You showed someone", starNote: "A red star: you showed someone that day.",
+  proud: [["Fine. I’m proud.", "Don’t tell anyone. Oh wait, you just did."], ["Now everyone knows. No quitting.", "Same time tomorrow?"], ["My student!", "The rest are still on the sofa."]],
+  // Getting into position, for every exercise
+  readyHold: "It counts only while you hold it.", planHold: "The camera times it, only while you hold it.", phoneSide: "Knee height, side on to it", phoneFront: "Facing you, knee to chest height", phoneFloor: "On its side, low, far enough to see your whole body", phoneAny: "Low, from the side or the front",
+  standBody: "Step back until it sees your whole body", placeAny: "Get into the first position. Counting starts when it sees you.", body: "Show your whole body", side: "Turn sideways", pose: "Get into position", holdStill: "Hold still", higher: "Higher", knees: "Knees in", legsOut: "Legs back", halfUp: "Not counted. That was half.", idleMove: "What are you looking at? Move!",
+  // Today, the streak and the board
+  todayOne: "Today: 1 workout", todayMany: "Today: {n} workouts", runOne: "day in a row", runMany: "days in a row", best: "Best streak: {n}", noneToday: "Nothing yet today.", board: "The board", boardStreak: "Streak", boardDays: "Days", boardLoading: "Loading…", boardEmpty: "Nobody yet. Be the first.", boardSees: "Everyone will see a made-up name, your streak and days trained. Nothing else.", boardJoin: "Put me on the board", boardYou: "You’re {name}", boardRename: "New name", boardLeave: "Leave the board",
 };

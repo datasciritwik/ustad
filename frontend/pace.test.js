@@ -1,17 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pace, restLeft, stopwatch } from "./pace.js";
+import { restLeft, stopwatch } from "./pace.js";
 
-test("five seconds to get ready, then one rep every beat", () => {
-  assert.deepEqual(pace(0, { beat: 3 }), { wait: 5, done: 0, d: 0 });
-  assert.equal(pace(4001, { beat: 3 }).wait, 1);
-  assert.equal(pace(5000 + 2999, { beat: 3 }).done, 0);
-  assert.equal(pace(5000 + 6000, { beat: 3 }).done, 2);
-  assert.equal(pace(5000 + 1500, { beat: 3 }).d, 1);
-});
-test("a hold counts seconds and stays still", () => {
-  assert.deepEqual(pace(5000 + 12_400, { holds: true }), { wait: 0, done: 12, d: 0 });
-});
 test("rest is 45 seconds", () => {
   assert.deepEqual([restLeft(0), restLeft(44_100), restLeft(45_000), restLeft(99_000)], [45, 1, 0, 0]);
 });

@@ -1,19 +1,20 @@
-// The workout itself: camera or his pace, counting, sets and rest, shouts, song, talking, pain, 112 and saving.
+// The workout itself: camera, counting, sets and rest, shouts, song, talking, pain, 112 and saving.
 import { call, onset } from "./live.js";
 import { watchBody } from "./pose.js";
-import { LIMITS, squatCounter, trouble } from "./squat.js";
+import { LIMITS } from "./squat.js";
+import { GO, repCounter } from "./reps.js";
 import { coach } from "./coach.js";
 import { LANGUAGES, SPOKEN } from "./lines.js";
 import { moods } from "./mood.js";
 import { embed, jukebox, youtube } from "./songs.js";
 import { save } from "./results.js";
 import { face, moustache } from "./face.js";
-import { figure, move } from "./figure.js";
+import { figure } from "./figure.js";
 import { EXERCISES } from "./exercises.js";
-import { pace, restLeft, stopwatch } from "./pace.js";
+import { restLeft, stopwatch } from "./pace.js";
 import { panel } from "./panels.js";
 import { session } from "./session.js";
-import { attend, daysAway, keep, prefs } from "./prefs.js";
+import { attend, daysAway, keep, prefs, record } from "./prefs.js";
 import { fill, voiceOf, words } from "./words.js";
 const $ = (q) => document.querySelector(q);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -29,11 +30,14 @@ export function workouts(app) {
     if ($("#say").textContent !== text) { $("#say").textContent = text; $("#say").className = text.length > 45 ? "long" : ""; }
   };
   const log = [], voices = {}, watch = stopwatch(), total = stopwatch();
-  let counter = squatCounter(), sound, media, line = null, ringing = false, back = false, on = false, sess = session({ sets: 1, reps: 1 });
-  let key = "squat", ex = EXERCISES.squat, plan = { sets: 3, reps: 8, kilos: 0 }, sees = true;
+  let counter = repCounter("squat"), sound, media, line = null, ringing = false, back = false, on = false, sess = session({ sets: 1, reps: 1 });
+  let key = "squat", ex = EXERCISES.squat, plan = { sets: 3, reps: 8, kilos: 0 };
   /** @type {"" | "pause" | "quit" | "hurt"} */ let cover = "";
   let problem = "", problemAt = 0, startedAt = 0, checks = 0, lastMove = 0, talkedAt = 0, frameAt = 0, awake, playing, told = "", lastHeard = "", seenAt = 0, frames = 0, froze = 0, connectedAt = 0;
-  let starting = false, seeing = false, hurtToday = false, mood = "", moodTimer = 0, sent = "", beats = 0, restUp = false, gap = 0, workout = "";
+  let starting = false, seeing = false, hurtToday = false, mood = "", moodTimer = 0, sent = "", restUp = false, gap = 0, workout = "";
+  // `begun`: you took the start position, so this set is on. `holdMs` is time held, `seenHeld` what the counter last said.
+  let begun = false, holdMs = 0, seenHeld = 0, squatting = true;
+  /** @type {ReturnType<typeof repCounter>["skipped"]} */ let skips = [];
 
   const lines = () => LANGUAGES[voiceOf(app.lang())];
   const load = (name) => fetch(`/voice/${voiceOf(app.lang())}/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => sound.decodeAudioData(b)).then((b) => (voices[name] = b)).catch(() => {});
@@ -56,7 +60,7 @@ export function workouts(app) {
     look("worry"); clearTimeout(moodTimer);
     $("#workout").classList.remove("good", "low"); $("#workout").classList.remove("jolt", "R", "K"); $("#workout").classList.add("W");
   };
-  /** A soft note of our own: the end of a rest, or each rep he paces. */
+  /** A soft note of our own: the end of a rest, the start of a set, or a half rep. */
   const tone = (hz, seconds, loud = 0.12) => {
     const osc = sound.createOscillator(), volume = sound.createGain();
     osc.frequency.value = hz;
@@ -135,9 +139,10 @@ export function workouts(app) {
     $("#setof").textContent = fill(w.setOf, { n: sess.set, m: sess.sets });
     if (!rest) $("#count").textContent = sess.done;
     $("#target").textContent = `/${sess.target}`;
+    $("#workout").classList.toggle("two", sess.target > 9);
     $("#onward").hidden = !rest;
-    $("#count").setAttribute("aria-label", rest ? w.rest : sees ? w.counted : ex.holds ? w.secondsDone : w.repsDone);
-    if (rest) $("#guide").hidden = true;
+    $("#count").setAttribute("aria-label", rest ? w.rest : ex.holds ? w.secondsDone : squatting ? w.counted : w.repsDone);
+    if (rest) $("#guide").hidden = $("#figure").hidden = true;
   };
   /** Ustad hears which set this is and how far along, whenever that changes. */
   const tell = () => {
@@ -147,18 +152,20 @@ export function workouts(app) {
   };
 
   const startSet = () => {
-    watch.reset(); beats = 0; restUp = false; lastMove = performance.now();
+    watch.reset(); restUp = false; lastMove = performance.now();
+    begun = false; holdMs = 0; told = problem = "";
+    // A fresh counter makes you take the position again. The squat's keeps how tall you stand, as it always has.
+    if (!squatting) { skips.push(...counter.skipped); counter = repCounter(key); seenHeld = 0; }
     music.release("rest"); turn(1); draw();
-    $("#cue").style.removeProperty("--t");
-    if (sees) { cue(`↓ ${t().down}`); say(sess.set > 1 ? t().go1 : t().place); }
-    else { say(/** @type {Record<string, string>} */ (t().exercise)[key]); paced(0); }
+    $("#workout").classList.remove("low");
+    $("#figure").hidden = false;
+    cue(t()[squatting ? "still" : "pose"]); say(squatting ? t().place : t().placeAny);
     tell();
   };
   /** Seconds of rest left, as big as the count was. */
   const countdown = (left) => { $("#count").textContent = left; };
   const startRest = () => {
     watch.reset(); restUp = false; turn(0); draw();
-    $("#cue").style.removeProperty("--t");
     $("#workout").classList.remove("low");
     countdown(restLeft(0)); cue(t().rest);
     say(hurtToday ? t().rest : sess.set === sess.sets - 1 ? t().lastSet : t().restTitle);
@@ -178,44 +185,74 @@ export function workouts(app) {
     else if (end === "done") { const id = workout; setTimeout(() => { if (on && id === workout) finishUp(); }, 900); } // a moment to see the last one
   };
 
+  /** Which words say what's in the way. */
+  const wrong = () => {
+    const what = counter.trouble ?? (counter.ready ? "" : "still");
+    if (squatting) return what === "body" ? "feet" : what;
+    return what === "still" ? "holdStill" : what;
+  };
+  /** What to do now, while you're in position. */
+  const doing = () => {
+    const w = t(), go = GO[key], back = counter.cue === "back";
+    if (ex.holds) return w.hold;
+    if (go === "knees") return back ? w.legsOut : counter.progress > 0.6 ? w.more : w.knees;
+    if (go === "up") return back ? `↓ ${w.down}` : counter.progress > 0.6 ? `↑ ${w.higher}` : `↑ ${w.up}`;
+    return back ? `↑ ${w.up}` : counter.progress > 0.6 ? `↓ ${w.more}` : `↓ ${w.down}`;
+  };
   // What's in the way, in big letters where you can read it from across the room. His words can't cover it.
-  const guide = (body, now) => {
-    const seen = trouble(body) ?? (counter.ready ? "" : "still");
+  const guide = (now) => {
+    const seen = wrong();
     if (seen !== problem) { problem = seen; problemAt = now; }
-    const stuck = problem && (now - problemAt > 700 || !counter.ready) ? problem : ""; // a blink isn't worth a word
+    const stuck = problem && (now - problemAt > 700 || !counter.ready || !begun) ? problem : ""; // a blink isn't worth a word
     if (stuck !== told) { told = stuck; note(stuck ? `lost you: ${words("en")[stuck]}` : "sees you"); }
-    const low = !stuck && counter.cue === "up";
-    $("#guide").hidden = false;
-    $("#guide").style.opacity = stuck ? 0.4 : 1;
+    // The line and the moustache show how far you've got. They'd mislead for a hold or a knee drive.
+    $("#guide").hidden = !!ex.holds || GO[key] === "knees";
+    $("#guide").style.opacity = stuck || !begun ? 0.4 : 1;
     $("#guide").style.setProperty("--p", Math.max(0, Math.min(1, counter.progress)));
-    $("#workout").classList.toggle("low", low);
-    cue(stuck ? t()[stuck] : low ? `↑ ${t().up}` : counter.progress > 0.6 ? `↓ ${t().more}` : `↓ ${t().down}`);
+    $("#figure").hidden = begun && !stuck;
+    $("#workout").classList.toggle("low", !stuck && begun && !ex.holds && counter.cue === "back");
+    cue(stuck ? t()[stuck] : doing());
+  };
+  /** You're in the start position: the set begins. */
+  const begin = (now) => {
+    begun = true; lastMove = now;
+    tone(660, 0.35); say(t().go1); note(`set ${sess.set} began`);
   };
   const lower = coach(() => {
-    if (!shout("short")) return;
-    say(t().short); react("short");
-    note(`shouted ${Math.round(performance.now() - frameAt + 1000 * (sound.outputLatency || sound.baseLatency || 0))} ms after the camera saw it`);
+    // The recorded shout says "go lower", so it's only for moves that go down.
+    if (GO[key] === "down") {
+      if (!shout("short")) return;
+      say(t().short);
+      note(`shouted ${Math.round(performance.now() - frameAt + 1000 * (sound.outputLatency || sound.baseLatency || 0))} ms after the camera saw it`);
+    } else { tone(220, 0.3); say(t().halfUp); }
+    react("short");
     line?.rep("short", sess.totals.counted, sess.totals.refused);
   });
   const onBody = (body, now) => {
-    if (!on || !sees) return;
+    if (!on) return;
     const frozen = seenAt ? now - seenAt : 0, mid = counter.progress > 0.2;
     seenAt = now; frames++;
     const active = !cover && sess.phase === "set";
     if (frozen > LIMITS.blind) { // the device hung. Say so, and don't blame you for it
       froze++;
-      if (froze <= 20) note(`froze for ${Math.round(frozen)} ms${mid ? ", mid-squat" : ""}`);
+      if (froze <= 20) note(`froze for ${Math.round(frozen)} ms${mid ? ", mid-rep" : ""}`);
       if (mid && active) say(t().froze);
     }
-    const seen = counter.see(body, now); // always, so he doesn't lose you during a rest
+    const video = $("video");
+    const seen = counter.see(body, now, video.videoWidth / video.videoHeight); // always, so he doesn't lose you during a rest
+    const held = Math.max(0, Math.min(500, counter.held - seenHeld)); // a gap can't add seconds
+    seenHeld = counter.held;
     if (!active) return void (lastMove = now); // resting, paused or hurt: no counting, no shouting
-    guide(body, now);
+    if (!begun && counter.ready && counter.progress < 0.25) begin(now);
+    guide(now);
+    if (begun && ex.holds && held > 0) hold(held, now);
     frameAt = now;
     lower(counter, seen, performance.now() - now);
-    if (seen) {
-      note(`${seen.kind}, depth ${seen.depth.toFixed(2)}, ${(seen.ms / 1000).toFixed(1)} s, legs ${counter.legs}`);
+    if (seen && begun) {
+      note(`${seen.kind}, depth ${seen.depth.toFixed(2)}, ${(seen.ms / 1000).toFixed(1)} s, ${counter.legs}`);
       const end = rep(seen.kind);
-      say(seen.kind === "counted" ? "✓" : t().halfLine);
+      say(seen.kind === "counted" ? "✓" : GO[key] === "down" ? t().halfLine : t().halfUp);
+      if (seen.kind === "refused" && GO[key] !== "down") tone(220, 0.3);
       react(seen.kind);
       line?.rep(seen.kind, sess.totals.counted, sess.totals.refused);
       checks = 0;
@@ -225,15 +262,31 @@ export function workouts(app) {
       after(end);
       tell();
     }
-    if (seen || counter.progress > 0.3) lastMove = now;
+    if ((seen && begun) || counter.progress > 0.3) lastMove = now;
     // Quiet for a while: he checks on you, three times at most until you squat again.
     else if (checks < 3 && now - Math.max(lastMove, talkedAt) > 12000) {
       checks++; lastMove = now;
-      if (line) line.quiet(told === "nobody" || told === "feet" ? "gone" : "still"); else if (counter.ready && shout("idle")) { say(t().idleLine); look("glare"); }
+      if (line) line.quiet(told === "nobody" || told === "feet" || told === "body" ? "gone" : "still");
+      else if (counter.ready && GO[key] === "down" && shout("idle")) { say(t().idleLine); look("glare"); }
+      else if (counter.ready && GO[key] !== "down") { tone(220, 0.3); say(t().idleMove); look("glare"); } // the recording says "get down"
+    }
+  };
+  /** A hold counts whole seconds, and only the ones the camera saw you in position. */
+  const hold = (ms, now) => {
+    lastMove = now; checks = 0;
+    holdMs += ms;
+    while (holdMs >= 1000 && sess.phase === "set") {
+      holdMs -= 1000;
+      const end = rep("counted");
+      if (end) { tone(760, 0.5); react("counted"); }
+      line?.rep("counted", sess.totals.counted, sess.totals.refused);
+      if (back) connect();
+      after(end);
+      tell();
     }
   };
 
-  /** Runs while a workout is on: rest counting down, and the figure keeping time. */
+  /** Runs while a workout is on: the time spent, and rest counting down. */
   const loop = (now) => {
     if (!on) return;
     requestAnimationFrame(loop);
@@ -248,26 +301,7 @@ export function workouts(app) {
       if (left) return;
       restUp = true; tone(520, 0.8); music.hold("rest"); cue(t().restOver); say(fill(t().setOf, { n: sess.set + 1, m: sess.sets }));
       note("rest over");
-    } else if (!sees && sess.phase === "set") paced(ms);
-  };
-  const paced = (ms) => {
-    const w = t(), at = pace(ms, ex);
-    move($("#figure"), ex.figure, still.matches ? Math.round(at.d) : at.d, { gym: ex.mode === "gym" });
-    $("#workout").dataset.state = at.wait ? "ready" : "set";
-    if (at.wait) { $("#count").textContent = at.wait; return cue(w.getReady); }
-    $("#count").textContent = sess.done;
-    while (beats < at.done && sess.phase === "set") {
-      beats++;
-      const end = rep("counted");
-      if (!ex.holds) tone(760, 0.12);
-      else if (end) tone(760, 0.5);
-      if (back) connect();
-      after(end);
     }
-    if (sess.phase !== "set") return tell();
-    cue(ex.holds ? w.hold : ms < 6500 ? w.go1 : w.inTime);
-    $("#cue").style.setProperty("--t", String(ex.holds ? sess.done / sess.target : at.d));
-    tell();
   };
 
   /** Covers the workout: paused, about to quit, or hurt. Empty takes it away. @param {"" | "pause" | "quit" | "hurt"} kind */
@@ -290,7 +324,7 @@ export function workouts(app) {
   /** Only ever from a tap, so a phone lets the sound and the camera start again. */
   const resume = () => {
     setCover(""); music.release("pause"); sound.resume();
-    if (sees) $("video").play().catch(() => {});
+    $("video").play().catch(() => {});
     $("#pause").focus({ preventScroll: true });
   };
   const hurt = () => {
@@ -313,11 +347,11 @@ export function workouts(app) {
     ({ resume, fine, stop: stopAsked, end: () => finishUp(), hurts: () => { note("you said something hurts"); hurt(); say(""); } })[act]();
   };
   $("#pause").onclick = pause;
-  $("#onward").onclick = () => { if (on && !cover && sess.next()) { sound.resume(); if (sees) $("video").play().catch(() => {}); look("glare"); startSet(); } };
+  $("#onward").onclick = () => { if (on && !cover && sess.next()) { sound.resume(); $("video").play().catch(() => {}); look("glare"); startSet(); } };
   $("#go").onclick = stopAsked;
   addEventListener("visibilitychange", () => {
     if (!on) return;
-    if (document.hidden) pause(); // time away doesn't count, and nothing paces an empty screen
+    if (document.hidden) pause(); // time away doesn't count, and nobody is there to watch
     else navigator.wakeLock?.request("screen").then((lock) => (awake = lock), () => {});
   });
 
@@ -329,7 +363,7 @@ export function workouts(app) {
       if (m.type === "heard" && sung < 2) music.hold("you", 2500);
       if (m.type === "skip" && music.song) sung++; else if (m.type === "say") sung = 0;
       if (m.type === "state") { if (m.state !== "thinking") $("#ear").textContent = t()[m.state]; }
-      else if (m.type === "ready") { if (sees) line?.rep("counted", sess.totals.counted, sess.totals.refused); sent = ""; tell(); tellSong(); }
+      else if (m.type === "ready") { line?.rep("counted", sess.totals.counted, sess.totals.refused); sent = ""; tell(); tellSong(); }
       else if (m.type === "song") { if (cover !== "hurt" && music.order(m)) { note(`Ustad: song ${m.do}${m.by ? ` ${m.by} s` : ""}${m.id ? ` ${music.song.title}` : ""}. Last heard: ${lastHeard}`); if (m.do === "jump") say(`${m.by > 0 ? "⏩ +" : "⏪ −"}${Math.abs(m.by)} s`); } }
       else if (m.type === "heard") $("#ear").textContent = m.text;
       else if (m.type === "help") emergency(m.text);
@@ -374,15 +408,16 @@ export function workouts(app) {
     workout = "";
     if (!id || !(counted + refused)) return null;
     prefs.last = { counted, key, ...(hurtToday && { hurt: true }) }; prefs.lifted[key] = plan.kilos; keep();
+    record({ key, sets: sess.totals.sets, counted, kilos: ex.mode === "gym" ? plan.kilos : 0 }, new Date());
     return save({ workout: id, exercise: key, seconds: Math.round(total.ms / 1000), counted, refused });
   };
   addEventListener("pagehide", () => { if (on) bank()?.catch(() => {}); });
 
   // A browser can silently pause the camera or our sound when another player starts. Write it down, and start them again.
-  const health = () => `${sees ? `camera ${$("video").paused ? "paused" : "on"} at ${$("video").currentTime.toFixed(1)} s, ` : ""}sound ${sound.state} at ${sound.currentTime.toFixed(1)} s, ${frames} pictures checked`;
+  const health = () => `camera ${$("video").paused ? "paused" : "on"} at ${$("video").currentTime.toFixed(1)} s, sound ${sound.state} at ${sound.currentTime.toFixed(1)} s, ${frames} pictures checked`;
   const watchHealth = () => {
     const mine = sound; let last = performance.now(), ticks = 0;
-    $("video").onpause = () => { if (on && sees) { note("the browser paused the camera"); $("video").play().catch(() => note("the camera didn't restart")); } };
+    $("video").onpause = () => { if (on) { note("the browser paused the camera"); $("video").play().catch(() => note("the camera didn't restart")); } };
     mine.onstatechange = () => { if (on && mine === sound) { note(`sound ${mine.state}`); if (mine.state !== "running") mine.resume().catch(() => {}); } };
     const timer = setInterval(() => {
       if (!on || mine !== sound) return clearInterval(timer);
@@ -397,11 +432,11 @@ export function workouts(app) {
     const totals = sess.totals, lastKilos = prefs.lifted[key], sore = hurtToday;
     const saving = bank();
     note(health());
-    if (sees) note(`${Math.round((1000 * frames) / (performance.now() - startedAt))} pictures a second, froze ${froze} times`);
+    note(`${Math.round((1000 * frames) / (performance.now() - startedAt))} pictures a second, froze ${froze} times`);
     on = back = false; line?.hangUp(); line = null; setCover(""); music.stop(); $("#next").hidden = true;
     media?.getTracks().forEach((track) => track.stop()); media = null;
     $("video").srcObject = null; sound.close(); awake?.release();
-    $("#guide").hidden = $("#cue").hidden = $("#ear").hidden = true;
+    $("#guide").hidden = $("#cue").hidden = $("#ear").hidden = $("#figure").hidden = true;
     if (!(totals.counted + totals.refused) && !sore) return app.left();
     app.done({ ...totals, key, plan, hurt: sore, gap, lastKilos, saving });
   };
@@ -410,21 +445,21 @@ export function workouts(app) {
   const start = async (exercise, chosen) => {
     if (on || starting) return;
     starting = true;
-    key = exercise; ex = EXERCISES[key]; plan = chosen; sees = !!ex.sees;
-    sess = session(plan); watch.reset(); total.reset(); hurtToday = false; cover = ""; sent = ""; restUp = false; beats = 0;
+    key = exercise; ex = EXERCISES[key]; plan = chosen; squatting = key === "squat" || key === "barbell-squat";
+    sess = session(plan); watch.reset(); total.reset(); hurtToday = false; cover = ""; sent = ""; restUp = false;
     // The workout comes on screen first, so the song's player is in view when it starts.
     const el = $("#workout");
-    el.classList.remove("off", "R", "W", "jolt", "nosong", "good", "low"); el.classList.add("K"); el.classList.toggle("paced", !sees); el.inert = false;
+    el.classList.remove("off", "R", "W", "jolt", "nosong", "good", "low"); el.classList.add("K"); el.classList.toggle("upward", GO[key] === "up"); el.inert = false;
     $("#cover").hidden = true;
     for (const part of el.children) /** @type {HTMLElement} */ (part).inert = false;
     $("#ear").hidden = true; $("#cue").hidden = true; $("#guide").hidden = true;
-    $("video").hidden = !sees; $("#figure").hidden = sees;
-    if (!sees) $("#figure").innerHTML = figure(ex.figure, 0, { gym: ex.mode === "gym" });
-    $("#pages [data-page='1']").textContent = sees ? t().cameraPage : t().work;
+    $("#figure").hidden = true;
+    $("#figure").innerHTML = figure(ex.figure, 0, { gym: ex.mode === "gym" }); // the position to start in
+    $("#pages [data-page='1']").textContent = t().cameraPage;
     draw(); app.paint(el); mood = ""; look("glare"); say(t().starting);
     $("#go").disabled = $("#pause").disabled = true;
     sound = new AudioContext(); // inside the tap, or iPhones stay silent
-    turn(1); // the camera or the figure first, so you can find your spot
+    turn(1); // the camera first, so you can find your spot
     sound.resume(); music.start(); // the same tap unlocks the song
     $("#work").focus({ preventScroll: true });
     const talk = await app.talk;
@@ -432,14 +467,12 @@ export function workouts(app) {
     const audio = talk && { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video = { facingMode: "user", width: 640, height: 480 };
     try {
       for (const name in voices) delete voices[name];
-      if (sees) {
-        if (!seeing && navigator.onLine === false) throw Object.assign(new Error("offline"), { name: "Offline" });
-        media = await navigator.mediaDevices.getUserMedia({ audio, video }).catch(() => navigator.mediaDevices.getUserMedia({ video })); // no mic: he can still count
-        SPOKEN.forEach(load);
-        $("video").srcObject = new MediaStream(media.getVideoTracks()); await $("video").play();
-      } else media = audio ? await navigator.mediaDevices.getUserMedia({ audio }).catch(() => null) : null; // no camera for these
+      if (!seeing && navigator.onLine === false) throw Object.assign(new Error("offline"), { name: "Offline" });
+      media = await navigator.mediaDevices.getUserMedia({ audio, video }).catch(() => navigator.mediaDevices.getUserMedia({ video })); // no mic: he can still count
+      SPOKEN.forEach(load);
+      $("video").srcObject = new MediaStream(media.getVideoTracks()); await $("video").play();
       awake = await navigator.wakeLock?.request("screen").catch(() => null);
-      counter = squatCounter(); moment = moods(); log.length = checks = 0; problem = told = ""; seenAt = frames = froze = 0; startedAt = performance.now(); workout = crypto.randomUUID();
+      counter = repCounter(key); skips = []; seenHeld = 0; moment = moods(); log.length = checks = 0; seenAt = frames = froze = 0; startedAt = performance.now(); workout = crypto.randomUUID();
       gap = daysAway(prefs.days, new Date());
       lastMove = talkedAt = performance.now();
       $("#next").hidden = $("#song").style.visibility === "hidden"; sung = 0;
@@ -457,12 +490,12 @@ export function workouts(app) {
     } finally { $("#go").disabled = $("#pause").disabled = false; starting = false; }
   };
 
-  const loading = (text) => { if (on && sees && !cover && sess.phase === "set") { cue(text); $("#cue").style.fontSize = "clamp(26px, 7vw, 52px)"; } };
+  const loading = (text) => { if (on && !cover && sess.phase === "set") { cue(text); $("#cue").style.fontSize = "clamp(26px, 7vw, 52px)"; } };
   const get = () => watchBody($("video"), onBody, (text) => on && note(text), (p) => loading(fill(t().loading, { p: Math.round(p * 100) }))).then(() => { seeing = true; if (on) note("vision ready"); }, () => {
     loading(t().noNet); setTimeout(get, 3000);
   });
   get(); // from the first screen, so it's ready by the time you are
-  addEventListener("offline", () => { if (on && sees && !cover) say(t().wentOffline); });
+  addEventListener("offline", () => { if (on && !cover) say(t().wentOffline); });
   $("#rider").innerHTML = moustache;
 
   return {
@@ -478,6 +511,6 @@ export function workouts(app) {
       $("#okay").textContent = w.okay;
     },
     /** For a bug report. */
-    report: () => [`Live. ${key} ${plan.sets}x${plan.reps}. Counted ${sess.totals.counted}, refused ${sess.totals.refused}, ${app.lang()}`, ...log, ...counter.skipped.map((s) => `skipped, depth ${s.depth.toFixed(2)}, ${(s.ms / 1000).toFixed(2)} s`), navigator.userAgent].join("\n"),
+    report: () => [`Live. ${key} ${plan.sets}x${plan.reps}. Counted ${sess.totals.counted}, refused ${sess.totals.refused}, ${app.lang()}`, ...log, ...[...skips, ...counter.skipped].map((s) => `skipped, depth ${s.depth.toFixed(2)}, ${(s.ms / 1000).toFixed(2)} s`), navigator.userAgent].join("\n"),
   };
 }
