@@ -1,7 +1,7 @@
-// The person doing each exercise, side on. d: 0 = start of the rep, 1 = the far end.
+// The person doing each exercise, side on, or from the front where the phone stands in front. d: 0 = start of the rep, 1 = the far end.
 // One colour (currentColor); the near arm is --arm, so you can see what it does.
 /** @typedef {number[]} Point */
-/** @typedef {{ sh: Point, hip: Point, foot: Point, hand: Point, knee?: Point, el?: Point | null, foot2?: Point, bar?: Point | null, prop?: string, small?: boolean, ek?: number }} Pose */
+/** @typedef {{ sh: Point, hip: Point, foot: Point, hand: Point, knee?: Point, el?: Point | null, foot2?: Point, bar?: Point | null, prop?: string, small?: boolean, ek?: number, front?: boolean, hand2?: Point, el2?: Point }} Pose */
 const G = 368;
 /** @param {Point} a @param {Point} b @param {number} d */
 const mix = (a, b, d) => [a[0] + (b[0] - a[0]) * d, a[1] + (b[1] - a[1]) * d];
@@ -49,9 +49,14 @@ const POSES = {
     const hand = [190 + Math.sin(d * 2.3) * 60, 157 + Math.cos(d * 2.3) * 60];
     return { ...stand, hand, el: [190, 157], bar: hand, small: true };
   },
-  pushdown(d) {
-    const a = 2 - d * 1.75, hand = [190 + Math.sin(a) * 60, 157 + Math.cos(a) * 60];
-    return { ...stand, hand, el: [190, 157], prop: `M270 -10V-20L${hand}` };
+  // These two are drawn from the front, because that's where the phone goes.
+  raise(d) {
+    const a = 0.12 + d * 1.5, arm = (/** @type {number} */ to) => /** @type {Point} */ ([Math.sin(a) * to, Math.cos(a) * to]), [x, y] = arm(112), [ex, ey] = arm(58);
+    return { front: true, sh: [180, 104], hip: [180, 206], foot: [204, G - 8], foot2: [156, G - 8], hand: [212 + x, 104 + y], el: [212 + ex, 104 + ey], hand2: [148 - x, 104 + y], el2: [148 - ex, 104 + ey], small: true };
+  },
+  jack(d) {
+    const a = 0.12 + d * 2.45, w = 14 + 58 * d, arm = (/** @type {number} */ to) => /** @type {Point} */ ([Math.sin(a) * to, Math.cos(a) * to]), [x, y] = arm(112), [ex, ey] = arm(58);
+    return { front: true, sh: [180, 104], hip: [180, 206], foot: [180 + w, G - 8], foot2: [180 - w, G - 8], hand: [212 + x, 104 + y], el: [212 + ex, 104 + ey], hand2: [148 - x, 104 + y], el2: [148 - ex, 104 + ey] };
   },
   pulldown(d) {
     const hand = mix([200, 62], [206, 176], d);
@@ -70,18 +75,13 @@ const POSES = {
     return { foot, sh: [252, y], hip: [155, foot[1] + (y - foot[1]) * 0.52 - 4], knee: [102, foot[1] + (y - foot[1]) * 0.26], hand: [260, G] };
   },
   plank: () => ({ foot: [50, G - 12], sh: [252, 294], hip: [155, 316], knee: [102, 338], el: [250, G - 10], hand: [302, G - 10] }),
-  climb(d) {
-    const p = POSES.push(0);
-    return { ...p, foot2: mix([50, G - 12], [196, G - 18], d) };
+  incline(d) {
+    const sh = mix([222, 148], [246, 208], d), foot = [58, G - 12], at = (/** @type {number} */ t) => mix(foot, sh, t);
+    return { foot, knee: at(0.3), hip: at(0.6), sh, hand: [284, 250], prop: "M262 262H350M334 262V368" };
   },
   pullup(d) {
     const sh = [188, 122 - 78 * d];
     return { sh, hip: [184, sh[1] + 104], knee: [204, sh[1] + 184], foot: [142, sh[1] + 232], hand: [202, 4], prop: "M80 4h240M80 4V-24" };
-  },
-  dip(d) {
-    const sh = [182, 92 + 70 * d];
-    // Two bars at hip height on their posts, feet well off the floor.
-    return { sh, hip: [176, sh[1] + 104], knee: [214, sh[1] + 176], foot: [152, sh[1] + 190], hand: [190, 208], prop: "M96 214h200M112 214V368M280 214V368", ek: -1 };
   },
   crunch(d) {
     const sh = mix([284, 346], [258, 280], d);
@@ -95,25 +95,36 @@ const POSES = {
 /** The part of the drawing each one needs, so it fills its box. */
 const BOXES = /** @type {Record<string, string>} */ ({
   squat: "40 20 240 360", air: "40 20 280 360", burpee: "45 -55 270 435", hinge: "55 20 290 360", row: "80 125 250 255", lunge: "70 20 210 360",
-  press: "95 -75 200 455", curl: "100 20 190 360", pushdown: "110 -30 200 410", pulldown: "95 -30 190 410", legpress: "15 130 325 250",
-  bench: "45 130 310 250", push: "20 185 320 195", plank: "20 235 330 145", climb: "20 185 320 195", pullup: "70 -34 260 414",
-  dip: "85 5 230 375", crunch: "45 195 320 185", legraise: "0 155 375 225",
+  press: "95 -75 200 455", curl: "100 20 190 360", raise: "5 20 350 360", jack: "15 -30 330 410", pulldown: "95 -30 190 410", legpress: "15 130 325 250",
+  bench: "45 130 310 250", push: "20 185 320 195", plank: "20 235 330 145", incline: "20 80 340 300", pullup: "70 -34 260 414",
+  crunch: "45 195 320 185", legraise: "0 155 375 225",
 });
 /** The `d` that shows the exercise best as a still picture. */
-export const STILL = /** @type {Record<string, number>} */ ({ squat: 0.7, air: 0.75, burpee: 0, hinge: 0.75, row: 0.8, lunge: 0.8, press: 0.55, curl: 0.55, pushdown: 0.35, pulldown: 0.4, legpress: 0.5, bench: 0.3, push: 0.25, plank: 0, climb: 0.9, pullup: 0.55, dip: 0.65, crunch: 0.8, legraise: 0.65 });
+export const STILL = /** @type {Record<string, number>} */ ({ squat: 0.7, air: 0.75, burpee: 0, hinge: 0.75, row: 0.8, lunge: 0.8, press: 0.55, curl: 0.55, raise: 0.85, jack: 0.8, pulldown: 0.4, legpress: 0.5, bench: 0.3, push: 0.25, plank: 0, incline: 0.45, pullup: 0.55, crunch: 0.8, legraise: 0.65 });
 /** Exercises where the feet aren't the far end of the leg on the floor. */
-const HANGING = ["pullup", "dip", "legraise"];
+const HANGING = ["pullup", "legraise"];
 
 const path = (/** @type {Point[]} */ ...points) => "M" + points.map((p) => p.map((n) => n.toFixed(1)).join(" ")).join("L");
 const stroke = (/** @type {string} */ d, /** @type {number} */ width, colour = "currentColor", more = "") => `<path d="${d}" stroke="${colour}" stroke-width="${width}"${more}/>`;
 
+/** Seen from the front: two legs, two arms. @param {Pose} p */
+function facing({ sh, hip, foot, foot2 = foot, hand, el, hand2 = hand, el2, small }) {
+  const side = (/** @type {number} */ s) => [sh[0] + s * 32, sh[1] + 2], bell = ([x, y]) => (small ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="22" fill="currentColor" opacity=".6"/>` : "");
+  return `<path d="M-200 ${G + 14}H600" stroke="currentColor" stroke-width="5" opacity=".25"/>` +
+    stroke(path([hip[0] + 13, hip[1]], foot, [foot[0] + 12, foot[1] + 6]), 32) + stroke(path([hip[0] - 13, hip[1]], foot2, [foot2[0] - 12, foot2[1] + 6]), 32) +
+    stroke(path(side(-0.75), side(0.75), [hip[0] + 13, hip[1]], [hip[0] - 13, hip[1]], side(-0.75)), 28, "currentColor", ' fill="currentColor"') +
+    `<circle cx="${sh[0]}" cy="${sh[1] - 48}" r="25" fill="currentColor"/>` + bell(hand) + bell(hand2) +
+    stroke(path(side(1), /** @type {Point} */ (el), hand), 22, "var(--arm, var(--i))") + stroke(path(side(-1), /** @type {Point} */ (el2), hand2), 22, "var(--arm, var(--i))");
+}
+
 /** @param {string} name @param {number} d @param {{ gym?: boolean }} opts */
 function inside(name, d, { gym } = {}) {
   const p = POSES[name](d, name === "lunge" ? gym : undefined), { sh, hip, foot, hand } = p;
+  if (p.front) return facing(p);
   const knee = p.knee ?? leg(hip, foot), el = p.el ?? ik(sh, hand, 60, 62, p.ek ?? 1);
   const angle = Math.atan2(sh[1] - hip[1], sh[0] - hip[0]);
   const head = [sh[0] + Math.cos(angle) * 44 + (angle < -1.1 ? 6 : 0), sh[1] + Math.sin(angle) * 44];
-  const toe = HANGING.includes(name) ? foot : name === "legpress" ? [foot[0] - 14, foot[1] - 26] : [foot[0] + (name === "bench" || name === "crunch" ? -24 : ["push", "plank", "climb"].includes(name) ? 4 : 36), foot[1] + 6];
+  const toe = HANGING.includes(name) ? foot : name === "legpress" ? [foot[0] - 14, foot[1] - 26] : [foot[0] + (name === "bench" || name === "crunch" ? -24 : ["push", "plank", "incline"].includes(name) ? 4 : 36), foot[1] + 6];
   return `<path d="M-200 ${G + 14}H600" stroke="currentColor" stroke-width="5" opacity=".25"/>` +
     (p.prop ? stroke(p.prop, 11, "currentColor", ' opacity=".55"') : "") +
     (p.foot2 ? stroke(path(hip, leg(hip, p.foot2), p.foot2), 28, "currentColor", ' opacity=".5"') : "") +

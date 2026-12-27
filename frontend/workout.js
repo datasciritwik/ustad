@@ -2,7 +2,7 @@
 import { call, onset } from "./live.js";
 import { watchBody } from "./pose.js";
 import { LIMITS } from "./squat.js";
-import { GO, repCounter } from "./reps.js";
+import { GO, VIEW, repCounter } from "./reps.js";
 import { coach } from "./coach.js";
 import { LANGUAGES, SPOKEN } from "./lines.js";
 import { moods } from "./mood.js";
@@ -189,6 +189,7 @@ export function workouts(app) {
   const wrong = () => {
     const what = counter.trouble ?? (counter.ready ? "" : "still");
     if (squatting) return what === "body" ? "feet" : what;
+    if (what === "side" && VIEW[key] === "front") return "facing";
     return what === "still" ? "holdStill" : what;
   };
   /** What to do now, while you're in position. */

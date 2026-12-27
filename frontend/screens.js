@@ -35,7 +35,7 @@ const dateText = (lang, day) => {
 /** What you did on one day. */
 const dayList = (w, entries, day) => entries.filter((e) => e.day === day).map((e) => {
   const ex = EXERCISES[e.key];
-  return `<li class="li"><b>${w.exercise[e.key]}</b><span>${[e.sets ? (e.sets === 1 ? w.cardSet : fill(w.cardSets, { n: e.sets })) : "", `${e.counted} ${ex.holds ? w.secondsDone : w.repsDone}`, e.kilos ? fill(w.kg, { n: e.kilos }) : ""].filter(Boolean).map((part) => part.replaceAll(" ", "\u00a0")).join(" · ")}</span></li>`;
+  return `<li class="li"><b>${w.exercise[e.key] ?? w.retired}</b><span>${[e.sets ? (e.sets === 1 ? w.cardSet : fill(w.cardSets, { n: e.sets })) : "", `${e.counted} ${ex?.holds ? w.secondsDone : w.repsDone}`, e.kilos ? fill(w.kg, { n: e.kilos }) : ""].filter(Boolean).map((part) => part.replaceAll(" ", "\u00a0")).join(" · ")}</span></li>`;
 }).join("");
 const picture = (key, d) => figure(EXERCISES[key].figure, d ?? STILL[EXERCISES[key].figure], { gym: EXERCISES[key].mode === "gym" });
 const planned = (view) => {
@@ -44,11 +44,12 @@ const planned = (view) => {
 };
 /** "3 sets of 8, 20 kg" */
 const planText = (w, ex, plan) => fill(ex.holds ? w.planSeconds : w.planReps, { sets: plan.sets, n: plan.reps }) + (ex.mode === "gym" && plan.kilos ? ` · ${fill(w.kg, { n: plan.kilos })}` : "");
-const FLOOR = ["push-up", "plank", "crunch", "leg-raise", "climber", "burpee"];
+const FLOOR = ["push-up", "plank", "crunch", "leg-raise", "burpee"];
 /** Where the phone goes and how far you stand, for one exercise. */
 const placing = (w, key) => {
   if (key === "squat" || key === "barbell-squat") return [w.phoneNote, w.standNote];
   if (FLOOR.includes(key)) return [w.phoneFloor, w.standBody];
+  if (key === "incline-push-up") return [w.phoneSide, w.handsUp];
   return [{ side: w.phoneSide, front: w.phoneFront, any: w.phoneAny }[VIEW[key]], w.standBody];
 };
 const failedNote = (w, failed) => (failed ? `<span role="alert">${w.forgetFailed}</span>` : "");

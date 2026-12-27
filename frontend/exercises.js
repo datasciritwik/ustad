@@ -7,12 +7,12 @@ export const EXERCISES = {
   squat: { mode: "cali", figure: "air" },
   "push-up": { mode: "cali", figure: "push" },
   "pull-up": { mode: "cali", figure: "pullup" },
-  dip: { mode: "cali", figure: "dip" },
+  "incline-push-up": { mode: "cali", figure: "incline" },
   lunge: { mode: "cali", figure: "lunge" },
   plank: { mode: "cali", figure: "plank", holds: true },
   crunch: { mode: "cali", figure: "crunch" },
   "leg-raise": { mode: "cali", figure: "legraise" },
-  climber: { mode: "cali", figure: "climb" },
+  "jumping-jack": { mode: "cali", figure: "jack" },
   burpee: { mode: "cali", figure: "burpee" },
   "barbell-squat": { mode: "gym", figure: "squat", kilos: 20 },
   deadlift: { mode: "gym", figure: "hinge", kilos: 20 },
@@ -22,9 +22,12 @@ export const EXERCISES = {
   pulldown: { mode: "gym", figure: "pulldown", kilos: 20 },
   "leg-press": { mode: "gym", figure: "legpress", kilos: 40 },
   curl: { mode: "gym", figure: "curl", kilos: 5 },
-  pushdown: { mode: "gym", figure: "pushdown", kilos: 10 },
+  "lateral-raise": { mode: "gym", figure: "raise", kilos: 2.5 },
   "weighted-lunge": { mode: "gym", figure: "lunge", kilos: 5 },
 };
+/** No longer offered: the camera could not be proven on them. A phone may still have them in its plan or its log.
+ * Each points at what its plan opens as now. @type {Record<string, string>} */
+export const RETIRED = { dip: "incline-push-up", climber: "jumping-jack", pushdown: "lateral-raise" };
 /** @typedef {{ sets: number, reps: number, kilos: number }} Plan  `reps` is seconds for an exercise you hold. */
 export const STEP = { sets: 1, reps: 1, seconds: 5, kilos: 2.5 };
 export const RANGE = { sets: [1, 6], reps: [3, 30], seconds: [10, 180], kilos: [0, 300] };

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attend, dayOf, daysAway, planOf, prefs, restore, star, stepPlan, wipe } from "./prefs.js";
+import { EXERCISES, RETIRED, firstPlan } from "./exercises.js";
+import { attend, dayOf, daysAway, planOf, prefs, restore, star, stepPlan, sumsOf, wipe } from "./prefs.js";
 
 test("old saved data still loads", () => {
   const p = restore({ lang: "ta", met: true, answers: { stops: 2 }, last: { counted: 5 } });
@@ -46,4 +47,14 @@ test("a star is kept on the phone, once a day, and goes when everything is delet
   assert.deepEqual([saved.stars, saved.shared], [["2027-01-20"], 2]);
   wipe();
   assert.deepEqual([prefs.stars, prefs.shared, kept.size], [[], undefined, 0]);
+});
+test("a phone that still has a retired exercise opens on its replacement and loses nothing", () => {
+  for (const [old, now] of Object.entries(RETIRED)) {
+    const day = "2027-01-04", saved = { last: { counted: 9, key: old }, plan: { key: old }, plans: { [old]: { sets: 5, reps: 12, kilos: 40 } }, lifted: { [old]: 40 }, days: [day], stars: [day], log: [{ day, key: old, sets: 5, counted: 9, kilos: 40 }] };
+    const p = restore(JSON.parse(JSON.stringify(saved)));
+    assert.deepEqual([p.plan.key, p.days, p.stars, p.log, p.last], [now, [day], [day], saved.log, saved.last]);
+    assert.ok(Object.hasOwn(EXERCISES, now) && !Object.hasOwn(EXERCISES, old));
+    assert.deepEqual(planOf(p.plan.key, p.plans), firstPlan(now)); // the old weight was for another movement
+    assert.deepEqual(sumsOf(p.log, day), { workouts: 1, reps: 9, seconds: 0 });
+  }
 });

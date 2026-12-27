@@ -168,3 +168,12 @@ test("refuses other sites, bad ids, wrong methods and long bodies", async () => 
 test("the worker sends both addresses to the board", async () => {
   for (const path of ["/api/board", "/api/board/list"]) assert.equal((await handle(new Request(`https://u.test${path}`, { method: "POST", headers: { Origin: "https://u.test" }, body: "{}" }), {})).status, 503);
 });
+test("workouts of exercises we no longer have still count for the board, and new ones are refused", async () => {
+  const env = base(); await join(env, ME);
+  for (const [i, old] of ["dip", "climber", "pushdown"].entries()) { train(env, ME, at(18 + i, "10:00")); env.db.prepare("UPDATE workouts SET exercise = ? WHERE workout_id = ?").run(old, String(sets)); }
+  assert.deepEqual(await mine(env), [3, 3]);
+  for (const exercise of ["dip", "climber", "pushdown"]) {
+    const url = new URL("https://u.test/api/workouts"), body = JSON.stringify({ user: ME, workout: "33333333-3333-4333-8333-000000000001", exercise, seconds: 60, counted: 5, refused: 0 });
+    assert.equal((await workouts(new Request(url, { method: "POST", headers: { Origin: "https://u.test" }, body }), url, env as any)).status, 400);
+  }
+});

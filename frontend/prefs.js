@@ -1,6 +1,6 @@
 // What this phone remembers: language, the three answers, the last count, the plan, the days you came, what you did on each, and the days you showed someone.
 // Only the exercise and the counts go to the server. Storage can be blocked (private browsing); then it lasts as long as the page does.
-import { EXERCISES, RANGE, STEP, firstPlan } from "./exercises.js";
+import { EXERCISES, RANGE, RETIRED, STEP, firstPlan } from "./exercises.js";
 const KEY = "ustad.phone", MOST = 400; // days kept, and workouts in the log
 /** @typedef {import("./exercises.js").Plan} Plan */
 /** @typedef {{ counted: number, key?: string, hurt?: boolean }} Last */
@@ -13,7 +13,8 @@ const empty = () => ({ answers: {}, plan: { key: "squat" }, plans: {}, days: [],
 export function restore(saved) {
   const p = { ...empty(), ...(saved && typeof saved === "object" ? saved : {}) };
   for (const [k, v] of Object.entries(empty())) if (typeof p[k] !== "object" || !p[k] || Array.isArray(p[k]) !== Array.isArray(v)) p[k] = v;
-  p.log = p.log.filter((/** @type {any} */ e) => e && typeof e.day === "string" && Object.hasOwn(EXERCISES, e.key));
+  p.log = p.log.filter((/** @type {any} */ e) => e && typeof e.day === "string" && (Object.hasOwn(EXERCISES, e.key) || Object.hasOwn(RETIRED, e.key))); // what you did stays done
+  if (Object.hasOwn(RETIRED, p.plan.key)) p.plan = { key: RETIRED[p.plan.key] };
   if (!Object.hasOwn(EXERCISES, p.plan.key)) p.plan = { key: "squat" };
   return p;
 }
@@ -72,6 +73,6 @@ export function record(done, today) {
 }
 /** One day added up. Reps and seconds are kept apart. @param {Entry[]} log @param {string} day */
 export function sumsOf(log, day) {
-  const mine = log.filter((e) => e.day === day), sum = (/** @type {boolean} */ holds) => mine.filter((e) => !!EXERCISES[e.key].holds === holds).reduce((n, e) => n + e.counted, 0);
+  const mine = log.filter((e) => e.day === day), sum = (/** @type {boolean} */ holds) => mine.filter((e) => !!EXERCISES[e.key]?.holds === holds).reduce((n, e) => n + e.counted, 0);
   return { workouts: mine.length, reps: sum(false), seconds: sum(true) };
 }

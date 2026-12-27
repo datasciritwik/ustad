@@ -81,12 +81,12 @@ export const hi = {
     "squat": "Bodyweight squat",
     "push-up": "Push-up",
     "pull-up": "Pull-up",
-    "dip": "Dips",
+    "incline-push-up": "Incline push-up",
     "lunge": "Lunge",
     "plank": "Plank",
     "crunch": "Crunch",
     "leg-raise": "Leg raise",
-    "climber": "Mountain climber",
+    "jumping-jack": "Jumping jacks",
     "burpee": "Burpee",
     "barbell-squat": "Barbell squat",
     "deadlift": "Deadlift",
@@ -96,7 +96,7 @@ export const hi = {
     "pulldown": "Lat pulldown",
     "leg-press": "Leg press",
     "curl": "Bicep curl",
-    "pushdown": "Tricep pushdown",
+    "lateral-raise": "Lateral raise",
     "weighted-lunge": "Weighted lunge",
   },
   standGym: "Utna weight lo jo sambhal sako",
@@ -114,7 +114,7 @@ export const hi = {
   proud: [["Theek hai. Mujhe naaz hai.", "Kisi ko mat batana. Arre, tumne toh bata diya."], ["Ab sabko pata hai. Ab rukna mana hai.", "Kal isi time?"], ["Shabaash!", "Baaki sab abhi sofe pe pade hain."]],
   // Getting into position, for every exercise
   readyHold: "Jab tak roke ho, tabhi ginta hai.", planHold: "Camera time ginega, sirf jab tak roke ho.", phoneSide: "Ghutne ke paas, tumhare side se", phoneFront: "Saamne, ghutne se chhaati tak", phoneFloor: "Phone aada, neeche, itni door ki poora sharir dikhe", phoneAny: "Neeche, side se ya saamne se",
-  standBody: "Peeche jao jab tak poora sharir na dikhe", placeAny: "Pehli position mein aao. Dikhte hi ginti shuru.", body: "Poora sharir dikhao", side: "Side mein ghoomo", pose: "Position mein aao", holdStill: "Hilo mat", higher: "Aur upar", knees: "Ghutne andar", legsOut: "Pair peeche", halfUp: "Nahi gina. Aadha tha.", idleMove: "Kya dekh rahe ho? Chalo!",
+  standBody: "Peeche jao jab tak poora sharir na dikhe", handsUp: "Haath table, bench ya kursi par, poora sharir dikhe", retired: "Purani exercise", placeAny: "Pehli position mein aao. Dikhte hi ginti shuru.", body: "Poora sharir dikhao", side: "Side mein ghoomo", facing: "Phone ki taraf ghoomo", pose: "Position mein aao", holdStill: "Hilo mat", higher: "Aur upar", knees: "Ghutne andar", legsOut: "Pair peeche", halfUp: "Nahi gina. Aadha tha.", idleMove: "Kya dekh rahe ho? Chalo!",
   // Today, the streak and the board
   todayOne: "Aaj: 1 workout", todayMany: "Aaj: {n} workout", runOne: "din lagataar", runMany: "din lagataar", best: "Best streak: {n}", noneToday: "Aaj abhi kuch nahi.", board: "Board", boardStreak: "Streak", boardDays: "Din", boardLoading: "Load ho raha hai…", boardEmpty: "Abhi koi nahi. Pehla number tumhara.", boardSees: "Sabko ek banaya hua naam, tumhari streak aur kitne din dikhega. Aur kuch nahi.", boardJoin: "Board pe daalo", boardYou: "Board pe tum: {name}", boardRename: "Naya naam", boardLeave: "Board chhodo",
 };

@@ -7,7 +7,7 @@ import { GO, VIEW, repCounter } from "./reps.js";
 // Angles for limbs: 0 is straight down, 90 is to the right, 180 straight up.
 
 /** @typedef {[number, number]} XY */
-/** @typedef {{ s: XY, e: XY, w: XY, h: XY, k: XY, a: XY, ear?: XY, e2?: XY, w2?: XY, k2?: XY, a2?: XY }} Figure */
+/** @typedef {{ s: XY, e: XY, w: XY, h: XY, k: XY, a: XY, ear?: XY, e2?: XY, w2?: XY, s2?: XY, h2?: XY, k2?: XY, a2?: XY }} Figure */
 
 const to = (/** @type {XY} */ [x, y], /** @type {number} */ deg, /** @type {number} */ len) =>
   /** @type {XY} */ ([x + len * Math.sin((deg * Math.PI) / 180), y + len * Math.cos((deg * Math.PI) / 180)]);
@@ -36,15 +36,26 @@ const split = { ...stand, k2: /** @type {XY} */ ([0, 0.8]), a2: /** @type {XY} *
 const lunged = arm({ ...stand, s: [0, -0.3], h: [0, 0.7], k: [0.75, 0.8], a: [0.75, 1.6], k2: [-0.15, 1.35], a2: [-0.9, 1.5] }, 0, 0);
 const plankPose = { ...prone(0), e: /** @type {XY} */ ([-0.5, 0.6]), w: /** @type {XY} */ ([-1.05, 0.6]) };
 
+/** Leaning on a table: feet far back, hands at hip height, shoulders `d` nearer to them. */
+const inclined = (/** @type {number} */ d) => {
+  const foot = /** @type {XY} */ ([-1.75, 1.6]), slope = 128 - d * 18, up = (/** @type {number} */ n) => to(foot, slope, n); // 180 is standing straight
+  return reach({ ...stand, a: foot, k: up(0.8), h: up(1.6), s: up(2.6), ear: up(2.95) }, [to(foot, 128, 2.6)[0] + 0.45, to(foot, 128, 2.6)[1] + 1.03]);
+};
+/** Seen from the front, both arms lifted `deg` from hanging, feet `wide` further apart. */
+const facing = (/** @type {number} */ deg, wide = 0, other = deg) => {
+  const s = /** @type {XY} */ ([0.25, -1]), s2 = /** @type {XY} */ ([-0.25, -1]), e = to(s, deg, 0.6), e2 = to(s2, -other, 0.6), x = 0.12 + wide / 2;
+  return /** @type {Figure} */ ({ s, s2, e, e2, w: to(e, deg, 0.55), w2: to(e2, -other, 0.55), h: [0.15, 0], h2: [-0.15, 0], k: [x * 0.6 + 0.06, 0.8], k2: [-x * 0.6 - 0.06, 0.8], a: [x, 1.6], a2: [-x, 1.6], ear: [0, -1.4] });
+};
+
 /** Each exercise: where it starts, how it ends, and how far a half rep goes. @type {Record<string, { from: Figure, to: Figure, half: number }>} */
 const MOVES = {
   "push-up": { from: prone(0), to: prone(0.75), half: 0.5 },
-  dip: { from: reach(stand, [0, 0.14], -1), to: reach({ ...stand, s: [0, -0.45], h: [0, 0.55], k: [0, 1.35], a: [0, 2.15] }, [0, 0.14], -1), half: 0.5 },
+  "incline-push-up": { from: inclined(0), to: inclined(0.75), half: 0.5 },
   "pull-up": { from: reach(stand, [0, -2.14]), to: reach({ ...stand, s: [0, -1.85], h: [0, -0.85], k: [0, -0.05], a: [0, 0.75] }, [0, -2.14]), half: 0.55 },
   pulldown: { from: arm(seated, 170, 180), to: arm(seated, 40, 170), half: 0.55 },
   "shoulder-press": { from: arm(stand, 30, 180), to: arm(stand, 175, 180), half: 0.55 }, // elbows square is still the bottom, for many people
   curl: { from: arm(stand, 0, 0), to: arm(stand, 0, 150), half: 0.55 },
-  pushdown: { from: arm(stand, 0, 90), to: arm(stand, 0, 8), half: 0.5 },
+  "lateral-raise": { from: facing(8), to: facing(95), half: 0.58 },
   row: { from: reach(rowing, [-0.87, 0.64]), to: reach(rowing, [-0.7, -0.05]), half: 0.5 },
   "bench-press": { from: reach(back, [-0.5, -1.14]), to: reach(back, [-0.5, -0.3]), half: 0.4 },
   deadlift: { from: reach(hinged, [0.74, 1.14]), to: arm(stand, 0, 0), half: 0.6 },
@@ -52,7 +63,7 @@ const MOVES = {
   lunge: { from: split, to: lunged, half: 0.72 },
   crunch: { from: back, to: { ...back, s: to([0.5, 0], -90 - 18, 1), ear: to([0.5, 0], -90 - 19, 1.35) }, half: 0.42 },
   "leg-raise": { from: { ...lyingFlat, e: [0.05, 0], w: [0.5, 0] }, to: { ...lyingFlat, e: [0.05, 0], w: [0.5, 0], k: to([0.5, 0], 180, 0.8), a: to([0.5, 0], 180, 1.6) }, half: 0.6 },
-  climber: { from: { ...prone(0), k2: prone(0).k, a2: prone(0).a }, to: { ...prone(0), k: [-0.1, 0.55], a: [0.45, 0.7], k2: prone(0).k, a2: prone(0).a }, half: 0.65 },
+  "jumping-jack": { from: facing(8), to: facing(150, 0.6), half: 0.5 },
   burpee: { from: stand, to: prone(0), half: 0 },
 };
 
@@ -74,7 +85,7 @@ function points(/** @type {Figure} */ f, { flip = false, shake = 0, rnd = noise(
   const ear = f.ear ?? [f.s[0], f.s[1] - 0.35];
   put(7, ear); put(8, ear, 1);
   put(11, f.s); put(13, f.e); put(15, f.w); put(23, f.h); put(25, f.k); put(27, f.a);
-  put(12, f.s, 1); put(14, f.e2 ?? f.e, 1); put(16, f.w2 ?? f.w, 1); put(24, f.h, 1); put(26, f.k2 ?? f.k, 1); put(28, f.a2 ?? f.a, 1);
+  put(12, f.s2 ?? f.s, 1); put(14, f.e2 ?? f.e, 1); put(16, f.w2 ?? f.w, 1); put(24, f.h2 ?? f.h, 1); put(26, f.k2 ?? f.k, 1); put(28, f.a2 ?? f.a, 1);
   return body;
 }
 
@@ -119,6 +130,45 @@ for (const key of Object.keys(MOVES)) {
     }
   });
 }
+
+test("lateral raise: arms that come only half way down between reps still count, each one", () => {
+  const cam = camera("lateral-raise");
+  cam.stay(facing(8), 1200); cam.move(facing(8), facing(50), 500);
+  for (let i = 0; i < 4; i++) cam.rep(facing(50), facing(115), 1800);
+  cam.move(facing(50), facing(8), 500); cam.stay(facing(8), 500);
+  assert.equal(cam.c.counted, 4);
+});
+
+test("lateral raise: one arm up is not a rep, even when the model draws both arms on it", () => {
+  const up = facing(100), both = { ...up, e2: up.e, w2: up.w }, one = facing(100, 0, 8), rest = facing(8), cam = camera("lateral-raise");
+  cam.stay(rest, 1200);
+  for (let i = 0; i < 3; i++) { cam.move(rest, one, 700); cam.stay(both, 400); cam.move(one, rest, 700); cam.stay(rest, 500); }
+  assert.equal(cam.c.counted, 0);
+});
+
+test("incline push-up: at the bottom the body hides the hands, and a wrong guess about them loses no rep", () => {
+  const cam = camera("incline-push-up"), up = inclined(0), low = inclined(0.75), guess = { ...low, w: /** @type {XY} */ ([low.s[0], low.s[1] - 0.1]) };
+  cam.stay(up, 1200);
+  for (let i = 0; i < 3; i++) { cam.move(up, low, 800); cam.stay(guess, 3400); cam.move(low, up, 800); cam.stay(up, 600); }
+  assert.equal(cam.c.counted, 3);
+});
+
+test("incline push-up: seen from the front it asks you to turn sideways", () => {
+  const front = (/** @type {number} */ d) => { const f = inclined(d); return /** @type {Figure} */ ({ ...f, s2: [f.s[0] - 0.75, f.s[1]], h2: [f.h[0] - 0.35, f.h[1]] }); }, cam = camera("incline-push-up");
+  cam.stay(front(0), 1500);
+  assert.equal(cam.c.trouble, "side");
+  for (let i = 0; i < 3; i++) cam.rep(front(0), front(0.75), 2000);
+  assert.deepEqual([cam.c.trouble, cam.out.length], ["side", 0]);
+});
+
+test("incline push-up: shifting your weight on straight arms is not a rep", () => {
+  const up = inclined(0), cam = camera("incline-push-up"), off = up.w[1] - up.s[1];
+  const lean = reach({ ...up, s: [up.s[0] + 0.1, up.s[1] + 0.32 * off] }, up.w), straight = { ...lean, e: /** @type {XY} */ ([(lean.s[0] + lean.w[0]) / 2, (lean.s[1] + lean.w[1]) / 2]) };
+  const start = { ...up, e: /** @type {XY} */ ([(up.s[0] + up.w[0]) / 2, (up.s[1] + up.w[1]) / 2]) };
+  cam.stay(start, 1200);
+  for (let i = 0; i < 3; i++) { cam.rep(start, straight, 1800); cam.stay(start, 500); }
+  assert.deepEqual(cam.out, []);
+});
 
 test("plank: time runs only while the position is good", () => {
   const cam = camera("plank");
@@ -290,18 +340,41 @@ test("curls: both arms together are one rep, one arm after the other are two", (
   for (let i = 0; i < 2; i++) { cam.rep(from, left); cam.stay(from, 300); cam.rep(from, right); cam.stay(from, 300); }
   assert.equal(cam.c.counted, 4);
 });
-test("climbers: each knee is a rep", () => {
-  const { from, to: end } = MOVES.climber, other = { ...from, k2: end.k, a2: end.a };
-  const cam = camera("climber"); cam.stay(from, 1200);
-  for (let i = 0; i < 3; i++) { cam.rep(from, end, 700); cam.rep(from, other, 700); }
-  cam.stay(from, 500);
-  assert.equal(cam.c.counted, 6);
+/** Three of one movement with another exercise chosen. */
+const trick = (/** @type {string} */ key, /** @type {Figure} */ from, /** @type {Figure} */ end) => {
+  const cam = camera(key); cam.stay(from, 1200);
+  for (let i = 0; i < 3; i++) { cam.rep(from, end, 1500); cam.stay(from, 400); }
+  return cam.c;
+};
+test("jumping jacks: arms and feet together, or it isn't one", () => {
+  assert.equal(trick("jumping-jack", facing(8), facing(150)).counted, 0, "arms only");
+  assert.equal(trick("jumping-jack", facing(8), facing(8, 0.6)).counted, 0, "feet only");
+  assert.equal(trick("jumping-jack", facing(8), facing(150, 0.6, 8)).counted, 0, "one arm");
 });
-test("waving an arm is not a push-up, a dip or a pull-up: the body has to travel", () => {
-  for (const [key, hand] of /** @type {[string, XY][]} */ ([["push-up", [0.0, 0.05]], ["dip", [0.3, -1]], ["pull-up", [0.1, -1.1]]])) {
+test("jumping jacks: quick ones without a rest count, also when the hands leave the picture", () => {
+  const from = facing(8), end = facing(165, 0.6), cam = camera("jumping-jack"); cam.stay(from, 800);
+  for (let i = 0; i < 5; i++) { cam.move(from, end, 350); cam.stay(end, 60, { hide: [15, 16] }); cam.move(end, from, 350); }
+  cam.stay(from, 300);
+  assert.equal(cam.c.counted, 5);
+});
+test("lateral raises: one arm is half, and a jumping jack, a press or a curl is not one", () => {
+  const one = trick("lateral-raise", facing(8), facing(85, 0, 8));
+  assert.deepEqual([one.counted, one.refused], [0, 3]);
+  assert.equal(trick("lateral-raise", facing(8), facing(150, 0.6)).counted, 0, "jumping jack");
+  assert.equal(trick("lateral-raise", facing(8), facing(178)).counted, 0, "hands over the head");
+  const up = facing(12), fold = { ...up, w: to(up.e, 160, 0.55), w2: to(/** @type {XY} */ (up.e2), -160, 0.55) };
+  assert.equal(trick("lateral-raise", up, fold).counted, 0, "curl");
+});
+test("seen from the side, the ones filmed from the front ask you to turn", () => {
+  const side = { ...facing(8), s: /** @type {XY} */ ([0.05, -1]), s2: /** @type {XY} */ ([-0.05, -1]) }, cam = camera("lateral-raise");
+  cam.stay(side, 800); cam.move(side, { ...side, ...arm(side, 90, 90), e2: to([-0.05, -1], 90, 0.6), w2: to([-0.05, -1], 90, 1.15) }, 700);
+  assert.deepEqual([cam.c.trouble, cam.c.counted], ["side", 0]);
+});
+test("waving an arm is not a push-up or a pull-up: the body has to travel", () => {
+  for (const [key, hand] of /** @type {[string, XY][]} */ ([["push-up", [0.0, 0.05]], ["pull-up", [0.1, -1.1]]])) {
     const { from } = MOVES[key], cam = camera(key);
     cam.stay(from, 1200);
-    for (let i = 0; i < 4; i++) { cam.rep(from, reach(from, hand, key === "dip" ? -1 : 1), 1500); cam.stay(from, 500); }
+    for (let i = 0; i < 4; i++) { cam.rep(from, reach(from, hand), 1500); cam.stay(from, 500); }
     assert.equal(cam.c.counted, 0, key);
   }
 });
@@ -544,15 +617,6 @@ test("curls: an arm that was hidden when you started still counts", () => {
   cam.stay(from, 1200, { hide: [14, 16] }); cam.stay(from, 300);
   for (let i = 0; i < 3; i++) { cam.rep(from, right, 1500); cam.stay(from, 300); }
   assert.equal(cam.c.counted, 3);
-});
-test("pushdown: hands dropped and left hanging are not one, and neither is a row", () => {
-  const { from, to: end } = MOVES.pushdown, cam = camera("pushdown");
-  cam.stay(from, 1200); cam.move(from, end, 500); cam.stay(end, 4000); cam.move(end, from, 500); cam.stay(from, 1000);
-  assert.equal(cam.c.counted, 0);
-  const quick = camera("pushdown"); quick.stay(from, 300);
-  for (let i = 0; i < 3; i++) { quick.move(from, end, 600); quick.move(end, from, 600); }
-  quick.stay(from, 300);
-  assert.equal(quick.c.counted, 3); // nobody rests at the top
 });
 test("rows: the weights hang for a moment only, with the arms not quite straight, and never in quite the same place", () => {
   const { from, to: end } = MOVES.row, loose = lerp(from, end, 0.3), cam = camera("row");

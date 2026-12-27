@@ -77,12 +77,12 @@ export const en = {
     "squat": "Bodyweight squat",
     "push-up": "Push-up",
     "pull-up": "Pull-up",
-    "dip": "Dips",
+    "incline-push-up": "Incline push-up",
     "lunge": "Lunge",
     "plank": "Plank",
     "crunch": "Crunch",
     "leg-raise": "Leg raise",
-    "climber": "Mountain climber",
+    "jumping-jack": "Jumping jacks",
     "burpee": "Burpee",
     "barbell-squat": "Barbell squat",
     "deadlift": "Deadlift",
@@ -92,7 +92,7 @@ export const en = {
     "pulldown": "Lat pulldown",
     "leg-press": "Leg press",
     "curl": "Bicep curl",
-    "pushdown": "Tricep pushdown",
+    "lateral-raise": "Lateral raise",
     "weighted-lunge": "Weighted lunge",
   },
   standGym: "Start with a weight you can control",
@@ -114,7 +114,7 @@ export const en = {
   proud: [["Fine. I’m proud.", "Don’t tell anyone. Oh wait, you just did."], ["Now everyone knows. No quitting.", "Same time tomorrow?"], ["My student!", "The rest are still on the sofa."]],
   // Getting into position, for every exercise
   readyHold: "It counts only while you hold it.", planHold: "The camera times it, only while you hold it.", phoneSide: "Knee height, side on to it", phoneFront: "Facing you, knee to chest height", phoneFloor: "On its side, low, far enough to see your whole body", phoneAny: "Low, from the side or the front",
-  standBody: "Step back until it sees your whole body", placeAny: "Get into the first position. Counting starts when it sees you.", body: "Show your whole body", side: "Turn sideways", pose: "Get into position", holdStill: "Hold still", higher: "Higher", knees: "Knees in", legsOut: "Legs back", halfUp: "Not counted. That was half.", idleMove: "What are you looking at? Move!",
+  standBody: "Step back until it sees your whole body", handsUp: "Hands on a table, bench or chair, whole body in view", retired: "Old exercise", placeAny: "Get into the first position. Counting starts when it sees you.", body: "Show your whole body", side: "Turn sideways", facing: "Turn to face the phone", pose: "Get into position", holdStill: "Hold still", higher: "Higher", knees: "Knees in", legsOut: "Legs back", halfUp: "Not counted. That was half.", idleMove: "What are you looking at? Move!",
   // Today, the streak and the board
   todayOne: "Today: 1 workout", todayMany: "Today: {n} workouts", runOne: "day in a row", runMany: "days in a row", best: "Best streak: {n}", noneToday: "Nothing yet today.", board: "The board", boardStreak: "Streak", boardDays: "Days", boardLoading: "Loading…", boardEmpty: "Nobody yet. Be the first.", boardSees: "Everyone will see a made-up name, your streak and days trained. Nothing else.", boardJoin: "Put me on the board", boardYou: "You’re {name}", boardRename: "New name", boardLeave: "Leave the board",
 };

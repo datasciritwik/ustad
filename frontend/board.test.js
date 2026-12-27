@@ -22,8 +22,8 @@ test("a finished workout is kept on the phone", () => {
 });
 test("the log keeps the newest 400", () => {
   prefs.log = Array.from({ length: 400 }, (_, i) => did("2026-01-01", i));
-  record({ key: "dip", sets: 1, counted: 3, kilos: 0 }, today);
-  assert.deepEqual([prefs.log.length, prefs.log[0].counted, prefs.log.at(-1)?.key], [400, 1, "dip"]);
+  record({ key: "curl", sets: 1, counted: 3, kilos: 0 }, today);
+  assert.deepEqual([prefs.log.length, prefs.log[0].counted, prefs.log.at(-1)?.key], [400, 1, "curl"]);
 });
 test("deleting everything empties the log and forgets the board", () => {
   record({ key: "squat", sets: 1, counted: 3, kilos: 0 }, today);
@@ -79,7 +79,7 @@ test("attendance starts with the streak and today's list; best stays when the st
 });
 test("a tapped past day shows its list, or only that you came", () => {
   const days = ["2027-01-04", "2027-01-05"], entries = [did("2027-01-05", 12, "dip")];
-  assert.match(draw("attendance", { days, entries, day: "2027-01-05" }), /<h2>5 January<\/h2>[^]*Dips[^]*1\sset · 12\sreps/);
+  assert.match(draw("attendance", { days, entries, day: "2027-01-05" }), /<h2>5 January<\/h2>[^]*Old exercise[^]*1\sset · 12\sreps/);
   assert.match(draw("attendance", { days, entries, day: "2027-01-04" }), /<h2>4 January<\/h2><p class="para">You came/);
   assert.match(draw("attendance", { days, entries, day: "2027-01-05" }), /data-day="2027-01-05"[^>]*aria-pressed="true"/);
 });

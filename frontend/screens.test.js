@@ -18,7 +18,7 @@ const cases = [
   }],
   ["kilos only in the gym", () => {
     assert.match(draw("plan", { key: "deadlift" }), /data-field="kilos"/);
-    assert.doesNotMatch(draw("plan", { key: "dip" }), /data-field="kilos"/);
+    assert.doesNotMatch(draw("plan", { key: "jumping-jack" }), /data-field="kilos"/);
   }],
   ["a stepper stops at its end", () => {
     const html = draw("plan", { plan: { sets: 6, reps: 3, kilos: 0 } });
@@ -32,7 +32,8 @@ const cases = [
     assert.match(draw("ready"), /sees your feet/);
     assert.match(draw("ready", { key: "push-up" }), /On its side[^]*whole body/);
     assert.match(draw("ready", { key: "shoulder-press" }), /Facing you/);
-    assert.match(draw("ready", { key: "dip" }), /side on to it/);
+    assert.match(draw("ready", { key: "incline-push-up" }), /side on to it[^]*table, bench or chair/);
+    assert.match(draw("ready", { key: "lateral-raise" }), /Facing you/);
     assert.match(draw("ready", { key: "plank" }), /only while you hold it/);
   }],
   ["settings can delete", () => assert.deepEqual(acts(draw("settings")), ["answers", "back", "forget", "home", "language", "privacy"])],
