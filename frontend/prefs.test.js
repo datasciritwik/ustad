@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attend, dayOf, daysAway, planOf, restore, stepPlan } from "./prefs.js";
+import { attend, dayOf, daysAway, planOf, prefs, restore, star, stepPlan, wipe } from "./prefs.js";
 
 test("old saved data still loads", () => {
   const p = restore({ lang: "ta", met: true, answers: { stops: 2 }, last: { counted: 5 } });
@@ -35,4 +35,15 @@ test("days away", () => {
   assert.equal(daysAway([], today), 0);
   assert.equal(daysAway(["2026-12-27"], today), 0);
   assert.equal(daysAway(["2026-12-20", "2026-12-24"], today), 3);
+});
+test("a star is kept on the phone, once a day, and goes when everything is deleted", () => {
+  const kept = new Map();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) } });
+  const today = new Date(2027, 0, 20, 9);
+  assert.equal(star(today), 0);
+  assert.equal(star(today), 1);
+  const saved = restore(JSON.parse(kept.get("ustad.phone")));
+  assert.deepEqual([saved.stars, saved.shared], [["2027-01-20"], 2]);
+  wipe();
+  assert.deepEqual([prefs.stars, prefs.shared, kept.size], [[], undefined, 0]);
 });

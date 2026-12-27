@@ -1,4 +1,4 @@
-// Saves each workout, and brings back the one before it. Your browser makes up a random number for you; there's no account.
+// Saves each workout, brings back the one before it, and talks to the board. Your browser makes up a random number for you; there's no account.
 /** @typedef {{ counted: number, refused: number }} Result  `counted` is reps, or seconds held */
 
 const me = (make = true) => {
@@ -31,4 +31,26 @@ export async function forget() {
   if (!user) return;
   if (!(await send("DELETE", { user })).ok) throw new Error("not deleted");
   localStorage.removeItem("ustad");
+}
+
+const boardAsk = async (/** @type {string} */ method, /** @type {string} */ path, /** @type {object} */ body) => {
+  const res = await fetch(path, { method, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`${res.status}`);
+  return res.json();
+};
+/** @typedef {{ name: string, streak: number, days: number }} Ranked */
+/** The board. Your number goes along only if you've joined. @param {boolean} [joined] @returns {Promise<{ rows: (Ranked & { you: boolean })[], you: (Ranked & { rank: number }) | null }>} */
+export function boardList(joined) {
+  const user = joined ? me(false) : null;
+  return boardAsk("POST", "/api/board/list", user ? { user } : {});
+}
+/** Puts you on the board, or with `rename` gives you a new name. @param {boolean} [rename] */
+export async function join(rename) {
+  const user = me();
+  if (!user) throw new Error("nowhere to keep it");
+  await boardAsk("POST", "/api/board", { user, ...(rename && { rename }) });
+}
+export async function leave() {
+  const user = me(false);
+  if (user) await boardAsk("DELETE", "/api/board", { user });
 }

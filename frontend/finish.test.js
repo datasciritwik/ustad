@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { finishLine } from "./finish.js";
+import { finishLine, headlineOf, proudLine, showedUp } from "./finish.js";
 
 const cases = [
   ["more than last time", { counted: 8, refused: 0, last: { counted: 5 } }, "more"],
@@ -23,3 +23,25 @@ const cases = [
   ["no record without an earlier best", { counted: 9, refused: 0, last: null, best: null }, "first"],
 ];
 for (const [name, workout, line] of cases) test(name, () => assert.equal(finishLine(workout), line));
+
+test("the headline is the first true one: record, comeback, streak, first ever, else counted by Ustad", () => {
+  const all = { counted: 10, best: 9, gap: 5, streak: 4, first: true };
+  assert.equal(headlineOf(all), "record");
+  assert.equal(headlineOf({ ...all, best: 10 }), "back");
+  assert.equal(headlineOf({ ...all, best: 10, gap: 2 }), "streak");
+  assert.equal(headlineOf({ ...all, best: 10, gap: 2, streak: 2 }), "first");
+  assert.equal(headlineOf({ ...all, best: 10, gap: 2, streak: 2, first: false }), "every");
+});
+test("no record without a number to beat, or by lifting less", () => {
+  assert.equal(headlineOf({ counted: 10, best: null }), "every");
+  assert.equal(headlineOf({ counted: 10 }), "every");
+  assert.equal(headlineOf({ counted: 10, best: 9, kilos: 15, lastKilos: 20 }), "every");
+});
+test("stopping early or barely starting is 'showed up', not 'passed'", () => {
+  assert.equal(showedUp({ counted: 2 }), true);
+  assert.equal(showedUp({ counted: 20, early: true }), true);
+  assert.equal(showedUp({ counted: 3 }), false);
+});
+test("his first proud line is once, then the others take turns", () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((n) => proudLine(n)), [0, 1, 2, 1, 2, 1]);
+});
