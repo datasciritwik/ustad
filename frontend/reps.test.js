@@ -42,7 +42,7 @@ const MOVES = {
   dip: { from: reach(stand, [0, 0.14], -1), to: reach({ ...stand, s: [0, -0.45], h: [0, 0.55], k: [0, 1.35], a: [0, 2.15] }, [0, 0.14], -1), half: 0.5 },
   "pull-up": { from: reach(stand, [0, -2.14]), to: reach({ ...stand, s: [0, -1.85], h: [0, -0.85], k: [0, -0.05], a: [0, 0.75] }, [0, -2.14]), half: 0.55 },
   pulldown: { from: arm(seated, 170, 180), to: arm(seated, 40, 170), half: 0.55 },
-  "shoulder-press": { from: arm(stand, 30, 180), to: arm(stand, 175, 180), half: 0.5 },
+  "shoulder-press": { from: arm(stand, 30, 180), to: arm(stand, 175, 180), half: 0.55 }, // elbows square is still the bottom, for many people
   curl: { from: arm(stand, 0, 0), to: arm(stand, 0, 150), half: 0.55 },
   pushdown: { from: arm(stand, 0, 90), to: arm(stand, 0, 8), half: 0.5 },
   row: { from: reach(rowing, [-0.87, 0.64]), to: reach(rowing, [-0.7, -0.05]), half: 0.5 },
@@ -313,6 +313,78 @@ test("curls and presses with the whole body moving are not reps", () => {
     for (let i = 0; i < 4; i++) { cam.rep(from, dropped, 1500); cam.stay(from, 500); }
     assert.equal(cam.c.counted, 0, key);
   }
+});
+test("shoulder press: straight off the floor and never pausing at the shoulders", () => {
+  for (const fps of [30, 12]) {
+    const cam = camera("shoulder-press", { fps }), { from, to: end } = MOVES["shoulder-press"];
+    cam.move(stand, from, 600);
+    for (let i = 0; i < 5; i++) cam.rep(from, end, 1900);
+    cam.stay(from, 300);
+    assert.deepEqual(cam.out, Array(5).fill("counted"), `${fps} fps`);
+  }
+});
+test("shoulder press: coming down only until the elbows are square", () => {
+  const cam = camera("shoulder-press"), from = arm(stand, 88, 180), end = MOVES["shoulder-press"].to;
+  cam.stay(from, 400);
+  for (let i = 0; i < 4; i++) cam.rep(from, end, 2000);
+  cam.stay(from, 300);
+  assert.deepEqual(cam.out, Array(4).fill("counted"));
+});
+test("bench press, leg raise, crunch: straight into it, never pausing between reps", () => {
+  for (const key of ["bench-press", "leg-raise", "crunch"]) for (const fps of [30, 12]) {
+    const cam = camera(key, { fps }), { from, to: end } = MOVES[key];
+    cam.move(lerp(from, end, 0.6), from, 300);
+    for (let i = 0; i < 5; i++) cam.rep(from, end, 1300);
+    cam.stay(from, 300);
+    assert.deepEqual(cam.out, Array(5).fill("counted"), `${key} ${fps} fps`);
+  }
+});
+test("bench press: seen from the foot of the bench, the back looks steeper", () => {
+  const steep = (/** @type {Figure} */ f) => ({ ...f, h: /** @type {XY} */ ([0.2, 0.72]), k: /** @type {XY} */ ([0.6, 0.3]), a: /** @type {XY} */ ([0.9, 1.1]) });
+  const cam = camera("bench-press"), from = steep(MOVES["bench-press"].from), end = steep(MOVES["bench-press"].to);
+  cam.stay(from, 1000);
+  for (let i = 0; i < 3; i++) cam.rep(from, end);
+  cam.stay(from, 300);
+  assert.deepEqual(cam.out, three("counted"));
+});
+test("bench press: swinging your arms over your head to sit up is not a rep", () => {
+  const cam = camera("bench-press"), from = reach(back, [-0.1, -1.03]), over = reach(back, [-1.25, -0.25]);
+  cam.stay(from, 1000);
+  for (let i = 0; i < 3; i++) { cam.rep(from, over, 1200); cam.stay(from, 400); }
+  assert.equal(cam.c.counted, 0);
+});
+/** On your back, the torso and head lifted this many degrees. */
+const lifted = (/** @type {number} */ deg, head = deg) => ({ ...back, s: to([0.5, 0], -90 - deg, 1), ear: to([0.5, 0], -90 - head, 1.35) });
+test("crunch: sitting all the way up counts, and so does lying back not quite as far", () => {
+  for (const fps of [30, 12]) {
+    const cam = camera("crunch", { fps }), arc = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ ms) => { for (let i = 0; i < 10; i++) cam.move(lifted(a + (b - a) * i / 10), lifted(a + (b - a) * (i + 1) / 10), ms / 10); };
+    cam.stay(lifted(0), 400);
+    let low = 0;
+    for (const next of [14, 18, 15, 17, 14]) { arc(low, 85, 1000); arc(85, next, 1000); low = next; }
+    arc(low, 0, 400); cam.stay(lifted(0), 1000);
+    assert.deepEqual(cam.out, Array(5).fill("counted"), `${fps} fps`);
+  }
+});
+test("crunch: lifting only the head is not a crunch", () => {
+  const cam = camera("crunch"); cam.stay(lifted(0), 1000);
+  for (let i = 0; i < 4; i++) { cam.rep(lifted(0), lifted(6, 25), 1200); cam.stay(lifted(0), 400); }
+  assert.equal(cam.c.counted, 0);
+});
+test("burpees one after another, jumping, never standing still", () => {
+  for (const fps of [30, 12]) {
+    const cam = camera("burpee", { fps }), { from, to: end } = MOVES.burpee;
+    const up = /** @type {Figure} */ (Object.fromEntries(Object.entries(from).map(([k, [x, y]]) => [k, [x, y - 0.4]])));
+    cam.rep(from, up, 500);
+    for (let i = 0; i < 4; i++) { cam.rep(from, end, 1600); cam.rep(from, up, 450); }
+    cam.stay(from, 200);
+    assert.deepEqual(cam.out, Array(4).fill("counted"), `${fps} fps`);
+  }
+});
+test("burpee: leaning over with straight legs is never getting down", () => {
+  const cam = camera("burpee"), lean = { ...stand, s: /** @type {XY} */ ([0.68, -0.73]), e: /** @type {XY} */ ([0.7, -0.2]), w: /** @type {XY} */ ([0.7, 0.3]), k: /** @type {XY} */ ([-0.05, 0.8]) };
+  cam.stay(stand, 500);
+  for (let i = 0; i < 3; i++) { cam.move(stand, lean, 500); cam.stay(lean, 1000); cam.move(lean, stand, 500); cam.stay(stand, 500); }
+  assert.equal(cam.c.counted, 0);
 });
 test("letting go of the pulldown bar and getting up is not a rep", () => {
   const cam = camera("pulldown"), { from } = MOVES.pulldown;

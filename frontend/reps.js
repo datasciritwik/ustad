@@ -47,6 +47,9 @@ export const LIMITS = {
  * @property {(m: Body, b: Base) => boolean} [proof]  must be seen at least once in a rep, or it was some other movement
  * @property {(m: Body, b: Base) => boolean} [hidden]  you are moving, but it can't be judged from here: turn sideways
  * @property {boolean} [planted]  only the hands must be still at the start, and not for long: people shuffle their feet, then go
+ * @property {boolean} [rests]  nobody lies back down to quite the same place: each rep is measured from where the last one ended
+ * @property {boolean} [loose]  you may be moving at the start
+ * @property {number} [away]  ms out of sight before a rep is thrown away, when the usual half second is too short
  * @property {number} [hold]  ms still at the start, when the usual wait is too long
  * @property {number} [fastest]
  * @property {number} [faint]  how sure the model must be about an elbow, wrist or ankle, when the usual half is too much
@@ -63,8 +66,11 @@ const has = (/** @type {number | null} */ v, /** @type {(v: number) => boolean} 
 const upright = (/** @type {Body} */ m, max = 35) => m.tilt <= max;
 const flat = (/** @type {Body} */ m) => m.tilt >= 55 && m.tilt <= 125;
 const standing = (/** @type {Body} */ m) => ifSeen(m.hipUp, (v) => v > 0.5);
-/** Face down on hands or feet, the hands under the shoulders. */
-const pushing = (/** @type {Body} */ m) => flat(m) && m.wr < -0.1 && ifSeen(m.kne, (v) => v > 135);
+/** Stretched out near the floor, on the hands: the feet have gone back. Folded up or squatting, the hips are bent, and
+ * pointing at the phone the back looks far shorter than `tall`, how long it was standing. */
+const stretched = (/** @type {Body} */ m, /** @type {number} */ tall) => m.tilt >= 40 && m.tilt <= 140 && has(m.hip, (v) => v > 135)
+  && ifSeen(m.kne, (v) => v > 105) && m.wr < 0.3 && m.len > 0.5 * tall
+  && ifSeen(m.ankUp, (v) => v * m.len < 1.3 * tall); // the hips have come down, not just leaning over
 /** The body points at the phone: the torso looks short beside the arms, and its angle on the picture means nothing. */
 const endOn = (/** @type {Body} */ m) => m.wr < -1.3;
 /**
@@ -121,10 +127,10 @@ const MOVES = {
     at: (m, b) => (m.wr < 0.2 && has(m.elb, (v) => v > 125) ? NOT_IT : quiet(m, b, least(part(m.elb, 150, 100), part((b.wr - m.wr) / Math.max(b.wr, 0.4), 0, 0.68)))),
   },
   "shoulder-press": {
-    view: "front", go: "up", need: "sewh",
+    view: "front", go: "up", need: "sewh", hold: 250, // nobody rests with the weights at the shoulders: they touch down and go
     pose: (m) => upright(m) && m.wr > -0.35,
-    start: (m) => m.wr < 0.4,
-    at: (m, b) => quiet(m, b, least(part(m.wr, 0.2, 0.66), part(m.elb, 40, 118))),
+    // Hands at the shoulders, or elbows bent square: people stop anywhere between the two.
+    at: (m, b) => quiet(m, b, least(part(m.wr, 0.4, 0.72), part(m.elb, 85, 125))),
   },
   curl: {
     view: "any", go: "up", need: "sewh", both: true,
@@ -146,10 +152,13 @@ const MOVES = {
     at: (m, b) => quiet(m, b, least(part(m.elb, 155, 112), part((m.wr - b.wr) / Math.max(-b.wr, 0.6), 0, 0.4))),
   },
   "bench-press": {
-    view: "side", go: "down", need: "sewh",
-    pose: (m) => flat(m) && m.wr > -0.3 && ifSeen(m.kne, (v) => v < 178),
+    view: "side", go: "down", need: "sewh", hold: 250, // people touch the top and go down again
+    // From the foot of the bench the back looks steeper than it is.
+    pose: (m) => m.tilt >= 40 && m.tilt <= 140 && m.wr > -0.3 && ifSeen(m.kne, (v) => v < 178),
     start: (m) => m.wr > 0.6,
-    at: (m, b) => quiet(m, b, least(part(m.elb, 155, 100), part((b.wr - m.wr) / Math.max(b.wr, 0.6), 0, 0.4))),
+    // The weight goes straight down. Hands that travel further sideways are swinging over your head, to sit up.
+    at: (m, b) => (Math.abs(m.wx - b.wx) > Math.max(0.6 * m.len, Math.abs(m.wy - b.wy)) ? NOT_IT
+      : quiet(m, b, least(part(m.elb, 155, 100), part((b.wr - m.wr) / Math.max(b.wr, 0.6), 0, 0.4)))),
   },
   deadlift: {
     view: "any", go: "up", need: "sewhka", atTop: true, fastest: 130, // timed from the last moment at the floor to standing
@@ -179,14 +188,18 @@ const MOVES = {
     hidden: (m, b) => m.wide > 0.5 && m.high < 0.9 * b.high && has(m.kne, (v) => v > 145),
   },
   crunch: {
-    view: "side", go: "up", need: "shk",
-    pose: (m) => m.tilt > 55 && has(m.hipUp, (v) => v < -0.25) && ifSeen(m.kne, (v) => v < 135),
-    // How far the head and shoulders have lifted from how you lay at the start.
-    at: (m, b) => part(m.elev - b.elev, 0, 10),
+    view: "side", go: "up", need: "shk", hold: 250, rests: true, // people come down and go straight up again
+    // On your back with the knees up. Once you have started, sitting all the way up is fine, as long as the hips stay on the floor.
+    // Folded up like that the model loses the knees for a moment, so they are only judged at the start.
+    pose: (m, b) => (b ? has(m.hipUp, (v) => v < 0) && Math.abs(m.hy - b.hy) < 0.6 * m.len
+      : has(m.hipUp, (v) => v < -0.2) && ifSeen(m.kne, (v) => v < 150) && m.tilt > 55),
     start: (m) => m.elev < 30,
+    // How far the shoulders have lifted from how you lay: a real crunch is about 11 degrees, lifting only the head up to 7.
+    // A sit-up goes far past 1.
+    at: (m, b) => Math.max(0, (m.elev - b.elev) / 9),
   },
   "leg-raise": {
-    view: "side", go: "up", need: "shka",
+    view: "side", go: "up", need: "shka", hold: 250, // the heels touch down, or nearly, and go again
     pose: (m) => m.tilt > 65 && m.tilt < 115 && has(m.kne, (v) => v > 135) && m.wr < 0.5 && m.wr > -0.6, // lower hands mean face down
     at: (m) => part(m.hip, 158, 112),
   },
@@ -201,7 +214,7 @@ const MOVES = {
     pose: (m) => flat(m) && m.wr < -0.15 && has(m.fore, (v) => v > 0.25) && has(m.hip, (v) => v > 150) && has(m.kne, (v) => v > 145),
   },
   burpee: {
-    view: "side", go: "down", need: "shk",
+    view: "side", go: "down", need: "shk", hold: 150, loose: true, away: 3000, // jumping and landing is standing too, and nobody waits between two
     pose: (m) => upright(m, 30) && ifSeen(m.kne, (v) => v > 145) && standing(m),
   },
 };
@@ -214,8 +227,8 @@ export const VIEW = { squat: "any", "barbell-squat": "any", ...Object.fromEntrie
 export const GO = { squat: "down", "barbell-squat": "down", ...Object.fromEntries(Object.entries(MOVES).map(([k, m]) => [k, m.go])) };
 
 const SIDES = [
-  { s: 11, e: 13, w: 15, h: 23, k: 25, a: 27, ear: 7 },
-  { s: 12, e: 14, w: 16, h: 24, k: 26, a: 28, ear: 8 },
+  { s: 11, e: 13, w: 15, h: 23, k: 25, a: 27 },
+  { s: 12, e: 14, w: 16, h: 24, k: 26, a: 28 },
 ];
 const angle = (/** @type {XY} */ a, /** @type {XY} */ b, /** @type {XY} */ c) => {
   const ux = a[0] - b[0], uy = a[1] - b[1], vx = c[0] - b[0], vy = c[1] - b[1];
@@ -230,7 +243,7 @@ function measure(points, side, need, aspect, faint = 0.5) {
     const p = points[i];
     return p && (p.visibility ?? 1) >= (i === ids.e || i === ids.w || i === ids.a ? faint : 0.5) && p.x > -0.02 && p.x < 1.02 && p.y > -0.02 && p.y < 1.02 ? /** @type {XY} */ ([p.x * aspect, p.y]) : null;
   };
-  const s = look(ids.s), e = look(ids.e), w = look(ids.w), h = look(ids.h), k = look(ids.k), a = look(ids.a), ear = look(ids.ear);
+  const s = look(ids.s), e = look(ids.e), w = look(ids.w), h = look(ids.h), k = look(ids.k), a = look(ids.a);
   const at = { s, e, w, h, k, a };
   if (!s || !h || [...need].some((n) => !at[/** @type {keyof typeof at} */ (n)])) return null;
   const len = gap(s, h);
@@ -247,7 +260,7 @@ function measure(points, side, need, aspect, faint = 0.5) {
     sy: s[1], hy: h[1], wx: w?.[0] ?? s[0], wy: w?.[1] ?? s[1],
     wr: w ? (s[1] - w[1]) / len : 0,
     high: low > 0 ? low - h[1] : len,
-    elev: ear ? (lift(s) + lift(ear)) / 2 : lift(s),
+    elev: lift(s),
     tilt: (Math.atan2(Math.abs(s[0] - h[0]), h[1] - s[1]) * 180) / Math.PI,
     elb: e && w ? angle(s, e, w) : null,
     hip: k ? angle(s, h, k) : null,
@@ -302,7 +315,7 @@ export function repCounter(key) {
 
   let counted = 0, refused = 0, held = 0, legs = "";
   /** @type {Skipped} */ const skipped = [];
-  let ready = false, side = 0;
+  let ready = false, side = 0, tall = 0;
   /** @type {Trouble | null} */ let trouble = "nobody";
   let last = -1, good = -1, began = -Infinity, ended = -Infinity, lost = -Infinity, dark = -Infinity; // the last frame, the last one in position, the last rep's start and end, and the last moments it couldn't be judged: from this side, or with a leg out of sight
 
@@ -343,7 +356,7 @@ export function repCounter(key) {
     if (p > r.peak) r.peak = r.trough = p;
     r.trough = Math.min(r.trough, p);
     if (move.atTop && r.peak >= 1) { c.rep = null; c.spent = true; return judge(r, now); }
-    if (p <= LIMITS.begin) { c.rep = null; return judge(r, now); }
+    if (p <= (move.rests ? Math.max(LIMITS.begin, 0.35 * r.peak) : LIMITS.begin)) { c.rep = null; return judge(r, now); }
     if (r.peak >= LIMITS.half && r.trough <= LIMITS.again && p - r.trough > 0.25) {
       c.rep = { from: now, peak: p, trough: p, blind: false };
       return judge(r, now);
@@ -351,24 +364,26 @@ export function repCounter(key) {
     return null;
   };
 
-  /** Burpee: stand, get flat with the hands down, stand up again. @param {Body} m @param {number} now @param {boolean} froze @returns {Rep | null} */
-  const burpee = (m, now, froze) => {
-    const c = channels[0], down = pushing(m) && ifSeen(m.hip, (v) => v > 135);
-    const stood = move.pose(m, null);
+  /** Burpee: stand, get flat with the hands down, stand up again. @param {Body} m @param {(Body | null)[]} either  both sides: one often hides the other @param {number} now @param {number} since @param {boolean} froze @returns {Rep | null} */
+  const burpee = (m, either, now, since, froze) => {
+    const c = channels[0], stood = move.pose(m, null) && m.len > 0.5 * tall, down = !stood && either.some((one) => one && stretched(one, tall));
+    if (stood) tall += (m.len - tall) * 0.1;
     // Hands near the feet's height, or flat: you have started going down.
     const low = down || has(m.floor, (v) => v < 0.35 && m.wr < -0.3);
     if (c.rep && froze) c.rep.blind = true;
     if (!c.rep) {
+      c.flat = 0;
       if (low && !stood) c.rep = { from: now, peak: 0.6, trough: 0, blind: froze };
       c.p = c.rep ? 0.6 : 0;
       return null;
     }
     if (now - c.rep.from > LIMITS.slowest) { lose(); return null; }
-    if (down) { c.flat ||= now; if (now - c.flat >= 150) c.rep.peak = 1; } else c.flat = 0;
+    if (down && (c.flat += since) >= 80) c.rep.peak = 1; // all together: the model loses a folded body for a moment
     c.p = stood ? 0 : c.rep.peak;
     if (!stood) return null;
     const done = c.rep;
     c.rep = null;
+    if (done.peak < 1 && m.wide > 0.6) { lost = now; return null; } // facing the phone, your own body hides whether the feet went back
     return now - done.from < 500 ? null : judge(done, now);
   };
 
@@ -379,7 +394,7 @@ export function repCounter(key) {
     const ok = seen[move.legs ? "some" : "every"]((m) => move.pose(m, null) && (move.start?.(m) ?? true))
       && seen.every((m) => !move.at || move.at(m, m) <= LIMITS.begin);
     if (!ok) { settling = []; return false; }
-    if (settling.length !== seen.length || seen.some((m, i) => moved(spots(m).at, settling[i].at) || moved(spots(m).hips, settling[i].hips)))
+    if (settling.length !== seen.length || !move.loose && seen.some((m, i) => moved(spots(m).at, settling[i].at) || moved(spots(m).hips, settling[i].hips)))
       settling = seen.map((m) => ({ from: now, at: spots(m).at, hips: spots(m).hips, sum: { sy: 0, wx: 0, wy: 0, hy: 0, wr: 0, high: 0, elev: 0, apartX: 0 }, n: 0 }));
     for (const [i, m] of seen.entries()) {
       const s = settling[i];
@@ -387,6 +402,7 @@ export function repCounter(key) {
       s.n++;
     }
     if (now - settling[0].from < (move.hold ?? (move.planted ? LIMITS.planted : LIMITS.hold))) return true;
+    tall = seen[0].len;
     channels = settling.map(({ sum, n }) => ({ ...channel(), base: /** @type {Base} */ (Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v / n]))) }));
     ready = true;
     settling = [];
@@ -398,16 +414,17 @@ export function repCounter(key) {
   const see = (points, now, aspect = 1) => {
     const since = last < 0 ? 0 : now - last, froze = since > LIMITS.blind;
     last = now;
-    if (since > LIMITS.away && now - good > LIMITS.away) lose();
+    const away = (channels[0].rep && move.away) || LIMITS.away;
+    if (since > LIMITS.away && now - good > away) lose();
     const both = points ? [0, 1].map((i) => measure(points, i, move.need, aspect, move.faint)) : [null, null];
     // Stay on one side of the body through a rep, so left and right can't swap halfway.
     if (!ready && !settling.length) side = (both[1]?.seen ?? 0) > (both[0]?.seen ?? 0) + 0.02 ? 1 : (both[0]?.seen ?? 0) > (both[1]?.seen ?? 0) + 0.02 ? 0 : side;
-    if (!ready && !both[side]) side = both[0] ? 0 : 1;
+    if ((!ready || move.loose) && !both[side]) side = both[0] ? 0 : 1;
     const seen = /** @type {Body[]} */ ((move.both ? both : [both[side]]).filter(Boolean));
     if (channels.length < seen.length && !ready) channels = seen.map(channel);
     if (!seen.length) {
       trouble = points ? "body" : "nobody";
-      if (now - good > LIMITS.away) lose();
+      if (now - good > away) lose();
       return null;
     }
     const m = seen[0];
@@ -419,10 +436,10 @@ export function repCounter(key) {
     if (!inPlace) {
       trouble = wrongPose();
       settling = [];
-      if (now - good > LIMITS.away) lose();
+      if (now - good > away) lose();
       return null;
     }
-    if (ready && now - good > LIMITS.away) lose();
+    if (ready && now - good > away) lose();
 
     if (!ready) {
       good = now;
@@ -437,7 +454,7 @@ export function repCounter(key) {
     trouble = now - dark < 2000 ? "body" : now - lost < 2000 ? "side" : null;
 
     if (key === "plank") { held += since <= LIMITS.away ? since : 0; return null; }
-    if (key === "burpee") return burpee(m, now, froze);
+    if (key === "burpee") return burpee(m, both, now, since, froze);
 
     let rep = null;
     const smooth = 1 - Math.exp(-since / 35);
@@ -447,8 +464,10 @@ export function repCounter(key) {
       const to = move.at(s, c.base), p = to === NOT_IT || froze || !since ? to : c.p + (to - c.p) * smooth;
       if (c.rep && s.pair) c.rep.pair = true;
       if (c.rep && move.proof?.(s, c.base)) c.rep.proof = true;
+      const had = c.rep;
       rep = follow(c, p, now, froze) ?? rep;
       if (!ready) break;
+      if (c.base && !c.rep && move.rests && (had || s.elev < c.base.elev)) { c.base.elev = s.elev; c.p = 0; }
       // Follow slow drifts while resting, like shuffling closer.
       if (c.base && !c.rep && c.p < 0.15) for (const k of /** @type {(keyof Base)[]} */ (Object.keys(c.base))) c.base[k] += (s[k] - c.base[k]) * 0.02;
     }
