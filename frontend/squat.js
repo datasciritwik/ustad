@@ -17,7 +17,7 @@ export const LIMITS = {
   shake: 230, // ms into a squat before it can be called short
   blind: 180, // ms without a picture, because the device froze. We may have missed your lowest point
   halfFastest: 350, // ms, a half squat needs longer: shaky points look just like a quick one
-  slowest: 15_000,
+  slowest: 8000, // longer, and you have sat down on a chair
   lost: 500, // ms out of view before the current squat is thrown away
   forget: 15_000, // ms out of view before we learn how you stand all over again
 };

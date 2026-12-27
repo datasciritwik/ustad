@@ -193,3 +193,11 @@ test("when the device freezes, a good squat is never refused or shouted at", () 
     assert.deepEqual([r.refused, r.shouts], [0, 0], `${hang} ms freeze: ${JSON.stringify(r)}`);
   }
 });
+test("sitting down on a chair for ten seconds is not a slow squat", () => {
+  const f = film([]);
+  for (let d = 4; d < 90; d += 3) f.show(d);
+  for (let i = 0; i < 300; i++) f.show(90);
+  for (let d = 90; d > 4; d -= 3) f.show(d);
+  f.stand(1000);
+  assert.equal(f.c.counted, 0);
+});
