@@ -149,19 +149,27 @@ export const NOTES = {
   halves: "[Two half reps in a row. Do something about it: maybe the music, maybe one line, maybe both.]",
   slowing: "[They're going much slower than when they began. Wake them up: maybe the music, maybe one line, maybe both.]",
 };
-/** Counts minutes of talk across all visitors, so one busy day can't spend all the credit. It keeps a number, nothing about anyone. */
 export const LIVE_MINUTES = 60; // live call minutes a day, across everyone
+export const MY_MINUTES = 15; // and at most this many for one person
+/** The day in India, which is when the minutes come back. */
+export const today = (now = Date.now()) => new Date(now + 5.5 * 3600_000).toISOString().slice(0, 10);
+/**
+ * Counts minutes of talk, so one busy day can't spend all the credit, and one person can't take the whole day.
+ * `who` is a code that changes every day (see `person` in live.ts), never an address. The next day's first minute wipes them all.
+ * Says 204 for yes, 429 when everyone's minutes are gone, 403 when only yours are.
+ */
 type Store = { storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void> } };
 export class Meter {
   state: Store;
   constructor(state: Store) { this.state = state; }
-  async fetch(_req?: Request | string): Promise<Response> {
-    const kind = "minutes";
-    const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10); // the day changes at midnight in India
-    const last = await this.state.storage.get<{ day: string; used: number }>(kind);
-    const used = last?.day === today ? last.used : 0;
+  async fetch(req: Request | string): Promise<Response> {
+    const kind = "minutes", day = today(), who = new URL(typeof req === "string" ? req : req.url).searchParams.get("who") ?? "";
+    const last = await this.state.storage.get<{ day: string; used: number; by?: Record<string, number> }>(kind);
+    const { used, by = {} } = last?.day === day ? last : { used: 0 };
+    const mine = Object.hasOwn(by, who) ? by[who] : 0;
     if (used >= LIVE_MINUTES) return new Response(null, { status: 429 });
-    await this.state.storage.put(kind, { day: today, used: used + 1 });
+    if (mine >= MY_MINUTES) return new Response(null, { status: 403 });
+    await this.state.storage.put(kind, { day, used: used + 1, by: { ...by, [who]: mine + 1 } });
     return new Response(null, { status: 204 });
   }
 }

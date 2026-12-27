@@ -3,9 +3,9 @@
 import { LANGUAGES } from "../frontend/lines.js";
 import type { Env } from "./index.ts";
 import { DEFAULT_MIND, EARS, MINDS, MODEL, muse, sounds, type Message } from "./sarvam.ts";
-import { HELP, MOMENTS, NOTES, URGENT, direction, notes, numbers, order, rules, type Order, type Past, type Plan, type Song } from "./talk.ts";
+import { HELP, MOMENTS, NOTES, URGENT, direction, notes, numbers, order, rules, today, type Order, type Past, type Plan, type Song } from "./talk.ts";
 import { KEEP, allowed, askedFor, counts, keepsake, moveFor, recall, set, words, type Exchange, type Move } from "./trainers.ts";
-import { before } from "./workouts.ts";
+import { address, before, hash, ours } from "./workouts.ts";
 import { SONGS } from "../frontend/songs.js";
 import { EXERCISES, RANGE } from "../frontend/exercises.js";
 import { TRAINERS, TRAINER_IDS, trainerOf, type TrainerId, type Why } from "../frontend/trainers.js";
@@ -18,6 +18,9 @@ const MS_PER_CHAR = 65; // roughly how long one written letter takes him to say
 export const MAX_MS = 3 * 60_000, IDLE_MS = 40_000, SEEN_IDLE_MS = 90_000;
 const EARLY = 100; // ms before one trainer's last sound that the next one's leaves, so there's no hole between them
 const LAST = 3; // reps left in a set when the main trainer wants it back
+// More than a real phone ever sends: sound a little faster than it's spoken, and a few messages a second.
+const EARLY_MS = 5000, BYTES_PER_MS = 32, BURST = 100, PER_SECOND = 20;
+const ALL_USED = "Ustad has talked enough for today. Try tomorrow.", MINE_USED = "You've talked enough for today. Try tomorrow.";
 
 // ---- Turn-taking: plain functions, no network. ----
 
@@ -200,7 +203,7 @@ export type Line = {
   voice(onMessage: (m: any) => void, onClose: () => void): Voice;
   think(messages: Message[], signal: AbortSignal, most?: number): AsyncIterable<string>;
   past?(user: unknown, ex: string): Promise<Past | null>; // earlier workouts
-  charge(): Promise<boolean>; // one minute from the day's allowance
+  charge(): Promise<boolean | "mine">; // one minute from the day's allowance. "mine": only yours is used up
   open(): Promise<void>; // the ears
   close(): void; // every socket
 };
@@ -228,6 +231,7 @@ export class Call {
   voices = new Map<TrainerId, { who: TrainerId; line: Voice }>();
   began = 0; active = 0; minutes = 0; over = false; ready = false;
   partial = ""; uttering = false; ducked = false; heardAt = 0; endAt = 0; loudAt = 0; finishedAt = 0;
+  bytes = 0; messages = 0; // how much the page has sent
   notes = 0; notedAt = -Infinity; // how often he spoke up because you went quiet
   carry = ""; // words he never answered, because you carried on talking
   reps: { counted: number; refused: number; short: boolean } | null = null; // the latest from the camera, if any
@@ -252,7 +256,7 @@ export class Call {
 
   async start() {
     this.began = this.active = this.now();
-    if (!(await this.line.charge().catch(() => false))) return this.end("Ustad has talked enough for today. Try tomorrow.");
+    if (!(await this.paid())) return;
     this.minutes = 1;
     try { await this.line.open(); this.freshVoice(this.floor); } catch (e) {
       console.error(e instanceof Error ? e.message : "no line");
@@ -262,6 +266,13 @@ export class Call {
     this.ready = true;
     this.line.browser({ type: "ready" });
     this.state("listening");
+  }
+
+  /** Takes a minute, or ends the call and says why. */
+  private async paid() {
+    const yes = await this.line.charge().catch(() => false);
+    if (yes !== true) this.end(yes === "mine" ? MINE_USED : ALL_USED);
+    return yes === true;
   }
 
   /** @param again he comes back by himself when you do */
@@ -359,6 +370,9 @@ export class Call {
   /** Your microphone: 16-bit mono at 16 kHz. */
   mic(pcm: ArrayBuffer) {
     if (!this.ready || this.over || pcm.byteLength > 16_000 || pcm.byteLength % 2) return;
+    // Sarvam charges for every second of sound, so nobody can send an hour of it in a minute.
+    if (this.bytes + pcm.byteLength > (this.now() - this.began + EARLY_MS) * BYTES_PER_MS) return;
+    this.bytes += pcm.byteLength;
     const samples = new Int16Array(pcm);
     let sum = 0;
     for (const s of samples) sum += s * s;
@@ -368,6 +382,7 @@ export class Call {
 
   fromBrowser(m: FromBrowser) {
     if (this.over || !m) return;
+    if (++this.messages > BURST + ((this.now() - this.began) / 1000) * PER_SECOND) return this.end(); // no page of ours talks this much
     if (m.type === "start") return this.meet(m);
     if (m.type === "call") return this.tapped(m.who);
     if (m.type === "record") {
@@ -838,7 +853,7 @@ export class Call {
     } else if (t && !t.released && now - t.endAt > 8000 && !this.uttering) { this.drop(); this.carry = ""; this.state("listening"); }
     if (now - this.began >= this.minutes * 60_000) {
       this.minutes++;
-      if (!(await this.line.charge().catch(() => false))) this.end("Ustad has talked enough for today. Try tomorrow.");
+      await this.paid();
     }
   }
 }
@@ -856,15 +871,18 @@ export function opened(text: string): FromBrowser | null {
 
 const fail = (status: number, error: string) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
+/** A code for one person for one day. Without the key nobody can work out the address from it, and we keep only this. */
+export const person = (req: Request, key: string, now = Date.now()) => hash(`${key} ${today(now)} ${address(req)}`);
+
 export async function live(req: Request, url: URL, env: Env, get: typeof fetch = fetch): Promise<Response> {
   if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return fail(426, "Call from Ustad's own page");
-  if (new URL(req.headers.get("Origin") ?? "http://none").host !== url.host) return fail(403, "Only from Ustad's own page");
+  if (!ours(req, url)) return fail(403, "Only from Ustad's own page");
   const lang = url.searchParams.get("lang") ?? "", mind = url.searchParams.get("mind") ?? "";
   if (!Object.hasOwn(LANGUAGES, lang)) return fail(400, "Pick a language");
   const model = MINDS[Object.hasOwn(MINDS, mind) ? (mind as keyof typeof MINDS) : DEFAULT_MIND];
   const key = env.SARVAM_API_KEY, meter = env.METER;
   if (!key || !meter) return fail(503, "Ustad can't talk yet");
-  const limited = await env.HEAR_LIMIT?.limit({ key: req.headers.get("CF-Connecting-IP") ?? "local" });
+  const limited = await env.HEAR_LIMIT?.limit({ key: address(req) });
   if (limited && !limited.success) return fail(429, "Slow down. Try again in a minute.");
 
   const [client, server] = Object.values(new (globalThis as any).WebSocketPair()) as any[];
@@ -884,7 +902,10 @@ export async function live(req: Request, url: URL, env: Env, get: typeof fetch =
   const call: Call = new Call({
     browser: (data) => push(server, data),
     ears: (data) => ears && push(ears, data),
-    charge: async () => (await meter.get(meter.idFromName("all")).fetch("https://meter/live")).status === 204,
+    async charge() {
+      const { status } = await meter.get(meter.idFromName("all")).fetch(`https://meter/live?who=${await person(req, key)}`);
+      return status === 403 ? "mine" : status === 204;
+    },
     think: (messages, signal, most) => muse(model, messages, key, signal, session, get, most),
     past: async (user, ex) => (env.DB ? before(env.DB, user, ex) : null),
     async open() {
@@ -916,8 +937,7 @@ export async function live(req: Request, url: URL, env: Env, get: typeof fetch =
 
   server.addEventListener("message", (e: MessageEvent) => {
     if (typeof e.data !== "string") return call.mic(e.data);
-    const m = opened(e.data);
-    if (m) call.fromBrowser(m);
+    call.fromBrowser(opened(e.data) ?? {}); // nonsense counts towards the limit too
   });
   server.addEventListener("close", () => call.end());
   server.addEventListener("error", () => call.end());

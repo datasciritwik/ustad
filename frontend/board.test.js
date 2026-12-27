@@ -130,5 +130,5 @@ test("a refused request fails", async () => {
 });
 test("the privacy screen says what the board shows, in every language", async () => {
   const { LANGS, WORDS } = await import("./words.js");
-  for (const lang of LANGS) assert.equal(WORDS[lang].privacyText?.length, 7, lang);
+  for (const lang of LANGS) assert.equal(WORDS[lang].privacyText?.length, 8, lang);
 });

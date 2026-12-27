@@ -52,7 +52,7 @@ export const trainerOf = (id) => (typeof id === "string" && Object.hasOwn(TRAINE
 /** @typedef {{ half: string, idle: string, short: string, shown: { half: string, idle: string } }} Shouts */
 /** @type {Partial<Record<TrainerId, Shouts>>} */
 const HINDI = {
-  fauji: { half: "रेप कैंसल! आधा था। दोबारा!", idle: "खड़े क्यों हो, जवान? चलो, पोज़ीशन लो! नीचे!", short: "और नीचे!", shown: { half: "Rep cancel. Aadha tha.", idle: "Khade kyun ho? Neeche!" } },
+  fauji: { half: "रेप कैंसल! आधा था। दोबारा!", idle: "जवान! रुकना मना है! चलो, नीचे!", short: "और नीचे!", shown: { half: "Rep cancel. Aadha tha.", idle: "Rukna mana hai! Neeche!" } },
   mummy: { half: "आधा काम? फिर से करो, बेटा।", idle: "बेटा, खड़े खड़े क्या सोच रहे हो? चलो, नीचे।", short: "थोड़ा और, बेटा!", shown: { half: "Aadha kaam? Phir se, beta.", idle: "Kya soch rahe ho? Chalo, neeche." } },
   yaar: { half: "ये रेप था या ट्रेलर? फिर से!", idle: "भाई, बफ़रिंग हो रही है क्या? चल, नीचे!", short: "थोड़ा और!", shown: { half: "Yeh rep tha ya trailer?", idle: "Buffering ho rahi hai? Neeche!" } },
 };

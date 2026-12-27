@@ -6,6 +6,8 @@ A strict, funny gym trainer for people who don't want to work out. He counts you
 
 This is an early test version. Turn the sound on, put your phone where the ready screen tells you, and step back until it sees you. Nothing counts until you're in the start position and hold it for a moment.
 
+Not going to exercise, or no camera? Tap **Watch a demo set** on the home screen. A drawn person does five good squats and a half one, counted by the real counter. It asks for no camera or microphone and saves nothing.
+
 Pick your language, answer three quick questions or skip them, choose Gym or Calisthenics, then an exercise and how many sets. For your first go, try the bodyweight squat.
 
 1. Do a few squats. His moustache rides down the bar with you. Touch the white floor, then come up.
@@ -18,15 +20,15 @@ Something broke, or he counted wrong? Tap **Copy results** on the last screen an
 
 ## Your privacy
 
-Your video never leaves your device. The body tracking runs in your browser.
+Your video never leaves your device. The body tracking runs in your browser, and the page may only connect to the few services it needs. That also stops the tracking library sending Google its own usage figures.
 
 We save which exercise you did, how many he counted and refused, when, and for how long, so he can compare today with last time. It's kept under a random number your browser makes up, with no name, email, voice or video. "Delete my results" removes it all.
 
 The board is off until you join it. Then anyone can see a made-up name, your streak and days trained, worked out from those saved workouts. Days on the board follow India's calendar. Leaving removes you from it at once. Just looking at the board doesn't send your number.
 
-Your answers to the three opening questions, the weights you lift, your day-by-day list and your last count stay in your browser. The server doesn't get them, and "Delete my results" clears them too. The lettering comes from Google Fonts.
+The weights you lift, your day-by-day list and your last count stay in your browser. The server doesn't get them, and "Delete my results" clears them too. The lettering comes from Google Fonts.
 
-Your voice goes to Sarvam while he's listening, so it can become words and an answer. We don't store it. While he listens, our server also gets your language, the exercise, your set and your target, so his answers fit, and forgets them after. We only count how many minutes were used in a day, across everyone.
+Your voice goes to Sarvam while he's listening, so it can become words and an answer. We don't store it. While he listens, our server also gets your answers to the opening questions, your past results, your language, the exercise, your set and your target, so his answers fit, and forgets them after. We count how many minutes were used in a day, across everyone and for each person. To tell people apart we keep a scrambled code made from your internet address, our secret key and the date, never the address itself. The code changes every day, and the first talk of the next day wipes the old ones.
 
 Songs play in YouTube's own player, so YouTube knows a video was played, as it does on any site.
 
@@ -34,6 +36,7 @@ Songs play in YouTube's own player, so YouTube knows a video was played, as it d
 
 - **20 exercises, 10 for the gym and 10 with just your body.** You choose the sets, reps and kilos
 - **The camera counts all 20.** A rep counts only when it saw you do it from the right start position, and half reps are refused. A plank is timed only while you hold it. No timer ever adds a rep
+- **A demo set** of about 27 seconds, with a drawn person and the real counter
 - Before each set a small drawn figure shows the start position, and big words say what's in the way: step into view, turn sideways, get into position
 - Squats are the most tested. For the other exercises the rules are newer and may miss a rep
 - Rests you for 45 seconds between sets, with the song still on. Pause any time, or say something hurts
@@ -69,7 +72,7 @@ To talk to him, or to record new lines, copy `.env.example` to `.env` and add a 
 
 ## How the conversation works
 
-[`backend/live.ts`](backend/live.ts) joins three Sarvam services over one connection from your browser: Saaras v4 hears you as you speak, Gemma 4 on Token Factory writes the reply, and Bulbul v4 Flash says it. `?mind=105b` tries Sarvam 105B instead. Talking stops at 3 minutes a session and 60 minutes a day across everyone, so nobody can use up the credit.
+[`backend/live.ts`](backend/live.ts) joins three Sarvam services over one connection from your browser: Saaras v4 hears you as you speak, Gemma 4 on Token Factory writes the reply, and Bulbul v4 Flash says it. `?mind=105b` tries Sarvam 105B instead. Talking stops at 3 minutes a session, 15 minutes a day for one person and 60 minutes a day across everyone, so nobody can use up the credit or take it all. People on the same internet connection share the 15 minutes. When they run out he says so on screen, and counting carries on.
 
 ## How it counts
 

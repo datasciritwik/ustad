@@ -11,6 +11,15 @@
 /* A small picture of where to start, in a corner of the camera. */
 #figure { position: absolute; left: 58px; bottom: 8px; z-index: 2; width: clamp(84px, 26vmin, 160px); aspect-ratio: 1; padding: 6px; border-radius: 14px; background: rgb(13 12 12 / .7); color: #a8a4a0; --arm: #fff; pointer-events: none; }
 #figure .fig { display: block; width: 100%; height: 100%; }
+/* The demo: a drawn person where the camera's picture would be, and a label that stays. */
+#double { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 4 / 3; transform: translateX(-50%); color: #d9d5d1; }
+#double svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#double .arm { stroke: #fff; }
+#demo { margin: 0 0 6px; padding: 2px 10px; border-radius: 8px; background: #fff; color: #0d0c0c; font-size: 16px; font-weight: 900; text-shadow: none; }
+#workout:not(.demo) #double { display: none; }
+#tally #demo { display: none; }
+.demo #tally #demo { display: block; }
+.demo video { display: none; }
 /* Moves that go up: the line is at the top, and the moustache climbs to it. */
 .upward #guide { transform: scaleY(-1); }
 .upward #rider svg { transform: scaleY(-1); }
@@ -43,10 +52,12 @@
   .cam:not(.nosong) #tally { place-self: start; align-items: flex-start; padding: max(10px, env(safe-area-inset-top)) 0 0 58px; }
   .cam:not(.nosong) #tally #count { font-size: min(130px, 26vw, 16vh); }
   #workout:not(.cam) #figure { display: none; }
+  .cam:not(.nosong) #double { top: auto; bottom: 0; left: 36%; height: 62%; } /* below the count, beside the song */
 }
 @media (orientation: landscape) and (min-width: 640px) {
   #tally { place-self: start; align-items: flex-start; padding: max(10px, env(safe-area-inset-top)) 0 0 16px; }
   #setof { font-size: 22px; }
+  #double { height: calc(100% - clamp(34px, 8vw, 80px) * 1.15 - 34px); }
   #tally #count { font-size: min(240px, 20vw, 30vh); }
   #figure { left: auto; bottom: auto; top: 10px; right: 62px; width: clamp(96px, 26vmin, 190px); }
   #cover { display: grid; grid-template: "him at" auto "him title" auto "him sub" auto "him said" minmax(0, 1fr) "him choose" auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }

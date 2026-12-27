@@ -1,4 +1,11 @@
 # no-transform stops Cloudflare adding its visitor counter to the page.
+# Content-Security-Policy lists the only places the page may load from: MediaPipe (the body tracker), YouTube's player and Google Fonts.
+# Not on the list on purpose: MediaPipe tries to send Google its usage figures once a minute. Counting works without it.
+# The sha256 is the one short script inside index.html. Change that script and headers.test.js tells you the new one.
 /*
   Cache-Control: public, max-age=0, must-revalidate, no-transform
   Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Vj5pxmVZXpKzDgyDFjfNLtWTLBpYRiaT398SnwIpf2I=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/ https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' wss://ustad.meetdev.in blob: https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/ https://storage.googleapis.com/mediapipe-models/; frame-src https://www.youtube-nocookie.com https://www.youtube.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

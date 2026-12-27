@@ -1,5 +1,5 @@
 // The public board: only people who asked to be on it, under a made-up name, with their streak and days trained.
-import { hash, read, reply, UUID, type Database, type Limit } from "./workouts.ts";
+import { hash, isId, read, reply, type Database, type Limit } from "./workouts.ts";
 
 // Funny and kind. Nothing about bodies, caste, religion, gender, region or politics.
 export const FIRST = ["Sleepy", "Cheerful", "Mighty", "Brave", "Dancing", "Giggly", "Jolly", "Happy", "Zippy", "Bouncy", "Sparkly", "Sunny", "Breezy", "Curious", "Dashing", "Gentle", "Humble", "Lucky", "Merry", "Peppy", "Snazzy", "Speedy", "Cosmic", "Crispy", "Electric", "Fearless", "Funky", "Groovy", "Hopeful", "Jazzy", "Patient", "Plucky", "Quirky", "Singing", "Steady", "Whistling", "Chatty", "Dreamy", "Bubbly", "Turbo"];
@@ -38,7 +38,7 @@ export async function board(req: Request, url: URL, env: { DB?: Database; SAVE_L
   const m = await read(req, url, env);
   if (m instanceof Response) return m;
   // You can look at the board without saying who you are.
-  if (list ? !m || (m.user !== undefined && !UUID.test(m.user)) : !UUID.test(m?.user)) return reply({ error: "That doesn't look right" }, 400);
+  if (list ? !m || (m.user !== undefined && !isId(m.user)) : !isId(m?.user)) return reply({ error: "That doesn't look right" }, 400);
   const DB = env.DB!, user = m.user === undefined ? "" : await hash(m.user);
 
   if (list) {

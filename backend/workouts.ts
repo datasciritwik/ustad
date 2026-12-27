@@ -8,21 +8,46 @@ export type Database = { prepare(sql: string): Statement; batch(statements: Stat
 export type Limit = { limit(o: { key: string }): Promise<{ success: boolean }> };
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const isId = (id: unknown): id is string => typeof id === "string" && UUID.test(id);
 const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max;
 export const reply = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 /** We keep a hash, so nobody who reads the database can pretend to be your phone. */
 export const hash = async (id: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
+/** Did our own page ask? Other sites can't use this server through someone's browser. */
+export const ours = (req: Request, url: URL) => { const from = req.headers.get("Origin") ?? ""; return URL.canParse(from) && new URL(from).host === url.host; };
+
+/** Who is asking, for limits only. A home gets a whole /64 of the newer addresses, so only that part counts, or one person could be thousands. */
+export function address(req: Request): string {
+  const ip = req.headers.get("CF-Connecting-IP") ?? "local";
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail] = ip.toLowerCase().split("::"), a = head ? head.split(":") : [], b = tail ? tail.split(":") : [];
+  const all = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b];
+  return all.slice(0, 4).map((part) => part.replace(/^0+(?=.)/, "")).join(":");
+}
+
+const LONGEST = 500; // letters in anything our page sends
+/** Reads no more than it needs: a huge message is dropped, not held in memory. */
+async function short(req: Request, most: number): Promise<string | null> {
+  if (!req.body) return "";
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for await (const part of req.body as unknown as AsyncIterable<Uint8Array>) {
+    if ((size += part.length) > most) return null; // leaving the loop cancels the rest
+    parts.push(part);
+  }
+  return new TextDecoder().decode(await new Blob(parts as BlobPart[]).arrayBuffer());
+}
+
 /** The checks every saving call goes through. Returns what was sent, or the answer that says no. */
-export async function read(req: Request, url: URL, env: { DB?: Database; SAVE_LIMIT?: Limit }, most = 500): Promise<any> {
-  if (new URL(req.headers.get("Origin") ?? "http://none").host !== url.host) return reply({ error: "Only from Ustad's own page" }, 403);
+export async function read(req: Request, url: URL, env: { DB?: Database; SAVE_LIMIT?: Limit }, most = LONGEST): Promise<any> {
+  if (!ours(req, url)) return reply({ error: "Only from Ustad's own page" }, 403);
   if (!env.DB) return reply({ error: "Ustad isn't keeping results yet" }, 503);
-  const limited = await env.SAVE_LIMIT?.limit({ key: req.headers.get("CF-Connecting-IP") ?? "local" });
+  const limited = await env.SAVE_LIMIT?.limit({ key: address(req) });
   if (limited && !limited.success) return reply({ error: "Slow down. Try again in a minute." }, 429);
 
-  const text = await req.text();
-  try { return text.length <= most ? JSON.parse(text) : null; } catch { return null; }
+  try { return JSON.parse((await short(req, most)) ?? "null"); } catch { return null; }
 }
 
 const REASONS = ["half", "excuse", "low", "sad", "last", "asked", "record"], MOST = 12;
@@ -47,13 +72,13 @@ export async function workouts(req: Request, url: URL, env: { DB?: Database; SAV
   const m = await read(req, url, env, 1500); // a workout may bring its switches
   if (m instanceof Response) return m;
   const DB = env.DB!;
-  if (!UUID.test(m?.user)) return reply({ error: "That doesn't look right" }, 400);
+  if (!isId(m?.user)) return reply({ error: "That doesn't look right" }, 400);
   const user = await hash(m.user);
   if (req.method === "DELETE") {
     await DB.batch([DB.prepare("DELETE FROM workouts WHERE user_id = ?").bind(user), DB.prepare("DELETE FROM users WHERE user_id = ?").bind(user)]);
     return reply({ deleted: true });
   }
-  if (!UUID.test(m.workout) || typeof m.exercise !== "string" || !Object.hasOwn(EXERCISES, m.exercise) || !whole(m.seconds, 6 * 3600) || !whole(m.counted, 5000) || !whole(m.refused, 5000) || !(m.counted + m.refused)) return reply({ error: "That doesn't look right" }, 400);
+  if (!isId(m.workout) || typeof m.exercise !== "string" || !Object.hasOwn(EXERCISES, m.exercise) || !whole(m.seconds, 6 * 3600) || !whole(m.counted, 5000) || !whole(m.refused, 5000) || !(m.counted + m.refused)) return reply({ error: "That doesn't look right" }, 400);
   const switches = switched(m.switches);
   if (!switches) return reply({ error: "That doesn't look right" }, 400);
   const started = now - m.seconds * 1000; // our clock, because phones can be wrong

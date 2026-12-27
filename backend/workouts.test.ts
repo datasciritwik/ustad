@@ -44,7 +44,8 @@ test("delete forgets you, and only you", async () => {
 test("refuses other sites, nonsense and empty workouts", async () => {
   const env = base();
   assert.equal((await send(env, set(ME, 1, 5), { origin: "https://evil.test" })).status, 403);
-  for (const bad of ["{", "x".repeat(600), "null", { ...set(ME, 1, 5), user: "me" }, { ...set(ME, 1, 5), workout: "1" }, set(ME, 1, 0), set(ME, 1, -1, 3), set(ME, 1, 1.5), set(ME, 1, 9999), { ...set(ME, 1, 5), exercise: "flying" }]) assert.equal((await send(env, bad)).status, 400, JSON.stringify(bad));
+  for (const origin of ["null", "nonsense", "https://u.test.evil.test"]) assert.equal((await send(env, set(ME, 1, 5), { origin })).status, 403, origin);
+  for (const bad of ["{", "x".repeat(600), "null", { ...set(ME, 1, 5), user: "me" }, { ...set(ME, 1, 5), workout: "1" }, { ...set(ME, 1, 5), workout: [id(1)] }, { ...set(ME, 1, 5), user: [ME] }, set(ME, 1, 0), set(ME, 1, -1, 3), set(ME, 1, 1.5), set(ME, 1, 9999), { ...set(ME, 1, 5), exercise: "flying" }]) assert.equal((await send(env, bad)).status, 400, JSON.stringify(bad));
   assert.equal((await send({}, set(ME, 1, 5))).status, 503);
   assert.equal((await send({ ...env, SAVE_LIMIT: { limit: async () => ({ success: false }) } }, set(ME, 1, 5))).status, 429);
   assert.equal((env.db.prepare("SELECT count(*) n FROM workouts").get() as any).n, 0);
@@ -69,4 +70,11 @@ test("refuses keys and numbers that aren't real", async () => {
   const env = base();
   for (const exercise of ["__proto__", "constructor", "toString", ["squat"], 1, null, ""]) assert.equal((await send(env, { ...set(ME, 1, 5), exercise })).status, 400, JSON.stringify(exercise));
   for (const bad of [{ counted: "5" }, { counted: null }, { counted: 1e308 }, { refused: -1 }, { seconds: 1e9 }]) assert.equal((await send(env, { ...set(ME, 1, 5), ...bad })).status, 400, JSON.stringify(bad));
+});
+test("a huge message is dropped without reading it all", async () => {
+  let read = 0;
+  const body = new ReadableStream({ pull(c) { if (read++ < 10_000) c.enqueue(new Uint8Array(1000).fill(120)); else c.close(); } });
+  const url = "https://u.test/api/workouts", req = new Request(url, { method: "POST", headers: { Origin: "https://u.test" }, body, duplex: "half" } as RequestInit);
+  assert.equal((await workouts(req, new URL(url), base())).status, 400);
+  assert.ok(read < 5, `${read} pieces read`);
 });

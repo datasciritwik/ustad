@@ -25,6 +25,7 @@ export const hi = {
     "Tumhare weights aur roz ki list sirf is phone pe rehte hain. Hamare server ko nahi milte.",
     "Exercise, ginti, kab aur kitni der, aur kaunsa trainer kyun aaya, ek random number ke saath save hota hai. Na naam, na email, na awaaz, na video.",
     "Jab woh sunta hai, tumhari awaaz, shuru ke jawab aur pichhle results Sarvam ke paas jaate hain. Awaaz aur jawab hum save nahi karte.",
+    "Koi ek insaan saara baat karne ka time na le le, isliye tumhare internet connection ka ek ulta-pulta code ek din rakhte hain. Asli address kabhi nahi.",
     "Gaane YouTube se aur akshar Google Fonts se aate hain, toh unhe pata chalta hai tum aaye the.",
     "Board join karo toh sabko ek banaya hua naam, tumhari streak aur kitne din dikhta hai. Chhodne par hat jaata hai.",
     "“Mera data mitao” sab mita deta hai, yahan bhi aur server pe bhi.",
@@ -41,6 +42,7 @@ export const hi = {
   wentOffline: "Internet gaya. Ginti chalu hai.", listening: "Sun raha hai", thinking: "Soch raha hai", speaking: "Bol raha hai", callEnded: "Call khatam",
   reasons: {
     "Ustad has talked enough for today. Try tomorrow.": "Ustad aaj bahut bol liya. Kal aana.",
+    "You've talked enough for today. Try tomorrow.": "Tumhare connection ke aaj ke 15 minute ki baat khatam. Kal aana.",
     "Ustad can't pick up right now. Try again.": "Ustad abhi phone nahi utha pa raha.",
     "He lost the line.": "Line kat gayi.",
     "That's all the talking for now.": "Abhi ke liye itni hi baat.",
@@ -121,4 +123,6 @@ export const hi = {
   trainer: "Trainer", trainerTitle: "Kaun sambhalega?", trainerSub: "Zaroorat padi toh baaki bhi aa jayenge.",
   trainerLines: { ustad: "Purane style ka, sakht. Chillata hai kyunki parwah hai.", fauji: "Seedhe order. No drama.", mummy: "Chinta bhi, garv bhi, thode taane bhi.", yaar: "Pehle taang khinchega, phir josh dega." },
   arrived: "{name} hazir", why: { half: "lagataar 3 aadhe rep", excuse: "bahane zyada ho gaye", low: "mood theek karne", sad: "sad song nahi bajega", last: "aakhri 3 rep ke liye", asked: "tumne bulaya", record: "naya record!" }, callIn: "{name} ko bulao", backOnLine: "Line wapas jud gayi",
+  // The demo set
+  demo: "Demo set dekho", demoWord: "Demo", demoSay: "Yeh demo hai: insaan banaya hua hai, par ginti asli hai.", demoTitle: "Ab tum karo.", demoNote: "Woh banaya hua insaan tha, ginti asli thi. Kuch save nahi hua.", demoAgain: "Phir dekho",
 };

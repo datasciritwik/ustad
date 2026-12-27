@@ -20,6 +20,7 @@ export const en = {
     "The weights you lift and your day-by-day list stay on this phone. Our server doesn’t get them.",
     "We save the exercise, your counts, when and for how long, and which trainers came in and why, under a random number your browser makes up. No name, email, voice or video.",
     "While he listens, your voice, your welcome answers and your past results go to Sarvam. We don’t store your voice or your answers.",
+    "So one person can’t use up all the talking time, we keep a scrambled code of your internet connection for the day. Never the address itself.",
     "Songs come from YouTube and the letters from Google Fonts, so they see your visit.",
     "If you join the board, everyone sees a made-up name, your streak and days trained. Leaving removes it.",
     "“Delete my results” removes all of it, here and on our server.",
@@ -36,6 +37,7 @@ export const en = {
   wentOffline: "Internet gone. Counting still works.", listening: "Listening", thinking: "Thinking", speaking: "Speaking", callEnded: "Call ended",
   reasons: {
     "Ustad has talked enough for today. Try tomorrow.": "Ustad has talked enough for today. Try tomorrow.",
+    "You've talked enough for today. Try tomorrow.": "Today’s 15 minutes of talking are used up on your connection. Try tomorrow.",
     "Ustad can't pick up right now. Try again.": "Ustad can’t pick up right now.",
     "He lost the line.": "He lost the line.",
     "That's all the talking for now.": "That’s all the talking for now.",
@@ -121,4 +123,6 @@ export const en = {
   trainer: "Trainer", trainerTitle: "Who trains you?", trainerSub: "The others drop in when you need them.",
   trainerLines: { ustad: "Old-school and strict. Shouts because he cares.", fauji: "Short orders. No drama.", mummy: "Worried, proud, and good at guilt.", yaar: "Roasts you first, hypes you after." },
   arrived: "{name} is here", why: { half: "3 half reps in a row", excuse: "too many excuses", low: "to cheer you up", sad: "no sad songs here", last: "for the last 3 reps", asked: "you called", record: "new record!" }, callIn: "Call {name}", backOnLine: "Back on the line",
+  // The demo set
+  demo: "Watch a demo set", demoWord: "Demo", demoSay: "This is a demo: a drawn person, but the real counter.", demoTitle: "Now you do it.", demoNote: "That was a drawn person, counted by the real counter. Nothing was saved.", demoAgain: "Watch again",
 };
