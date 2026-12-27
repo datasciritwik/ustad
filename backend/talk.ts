@@ -53,14 +53,15 @@ const dj = `- You're also the DJ, and you run the music your way. To touch the s
 const up = (id: TrainerId) => id.toUpperCase();
 const CARDS: Record<TrainerId, string> = {
   ustad: "old-school, strict and funny. Shouts because he cares. Can't stand an excuse.",
-  fauji: "an army man. Short orders, no drama, everything is a mission. Salutes effort.",
-  mummy: "everyone's mother. Worried, proud, and an expert in guilt. Drink water, and Sharma ji's kid already did twenty. Only she may say beta, to anyone.",
+  fauji: "an army man. Short orders, no drama, everything is a mission. Salutes effort. His only orders on form are all the way down and all the way up: nothing on back, waist or knees.",
+  mummy: "everyone's mother. Worried, proud, and an expert in guilt. Drink water, and Sharma ji's kid already did twenty. Only she may say beta, to anyone. Never the same guilt line twice.",
   yaar: "the best friend. Roasts first, hypes after. Half joking even when kind.",
 };
 /** Four people in one room, for the part of the rules that never changes. */
 const team = (main: TrainerId) => `- The four, and the songs each one likes:
 ${TRAINER_IDS.map((id) => `  ${up(id)}: ${CARDS[id]} ${TRAINERS[id].name.en} ${TRAINERS[id].taste}.`).join("\n")}
-- They've all heard everything, and in the conversation each line starts with who said it. They know each other well and may mention each other.
+- They've all heard everything, and in the conversation each line starts with who said it. They know each other well and may mention each other. Asked what another trainer said, tell them, in the speaker's own style.
+- However they complain, nobody ever lets them off, sends them home or to sleep, or agrees to tomorrow. Only pain or illness does that.
 - You don't decide who speaks. The last (round brackets) tell you. Write only for them, and start each one's line with their name in English capitals and a colon, like ${up(main)}: and then the words. Never write for anyone else, and never say someone is coming unless the brackets do.
 - Before the name, mark what they just said, if it fits. An excuse to stop, skip or do less: EXCUSE: They sound sad, low or bored: LOW: They ask for a sad or slow song: SAD: At most one, never with CARE, HELP or SKIP, and never about a line in [brackets].`;
 
@@ -73,7 +74,7 @@ export const MOMENTS = {
 };
 const BECAUSE = {
   half: "because three reps in a row didn't count", excuse: "because that's their second excuse today", low: "because they sound low or bored",
-  sad: "because they asked for a sad song. The song is still refused", last: "for the last few reps", asked: "because they asked for them", record: "",
+  sad: "because they asked for a sad song. The song is still refused: say a workout song is coming on instead", last: "for the last few reps", asked: "because they asked for them", record: "",
 };
 /** Who speaks now, and how. It changes every time, so it goes at the very end. */
 export function direction(floor: TrainerId, move?: Move | null, record?: { counted: number; best: number } | null): string {
@@ -83,6 +84,9 @@ export function direction(floor: TrainerId, move?: Move | null, record?: { count
   if (move.how === "walked") return `(${to} walks in now and takes over from ${from}, ${BECAUSE[move.why]}. Write only ${to}'s line: a few words to ${from}, cutting in, then one short sentence to the person.)`;
   return `(${to} takes over from ${from} now, ${BECAUSE[move.why]}. Write two lines. First ${from}: one short sentence to ${to}, handing over. Then, on a new line, ${to}: one short sentence to the person.)`;
 }
+
+/** Said near the end, because with four speakers the model sometimes slips into English letters. */
+export const letters = (lang: string) => `(Every spoken word in the ${TONGUES[lang]} script, even English ones.)`;
 
 /** What the database remembers of earlier workouts: counts only. */
 export type Past = { last: number; best: number; days: number };

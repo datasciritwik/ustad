@@ -3,7 +3,7 @@
 import { LANGUAGES } from "../frontend/lines.js";
 import type { Env } from "./index.ts";
 import { DEFAULT_MIND, EARS, MINDS, MODEL, muse, sounds, type Message } from "./sarvam.ts";
-import { HELP, MOMENTS, NOTES, URGENT, direction, notes, numbers, order, rules, today, type Order, type Past, type Plan, type Song } from "./talk.ts";
+import { HELP, MOMENTS, NOTES, URGENT, direction, notes, numbers, letters, order, rules, today, type Order, type Past, type Plan, type Song } from "./talk.ts";
 import { KEEP, allowed, askedFor, counts, keepsake, moveFor, recall, set, words, type Exchange, type Move } from "./trainers.ts";
 import { address, before, hash, ours } from "./workouts.ts";
 import { SONGS } from "../frontend/songs.js";
@@ -549,7 +549,7 @@ export class Call {
       const said = this.team ? h.by.map(({ who, text }) => `${who.toUpperCase()}: ${text}`).join("\n") : h.said;
       messages.push({ role: "user", content: h.user }, { role: "assistant", content: `${h.did ? `SONG:${h.did}; ` : ""}${said}`.trim() || "…" });
     }
-    const last = [t.user];
+    const last = this.team ? [t.user, letters(this.lang)] : [t.user];
     if (this.reps || this.plan) last.push(numbers(this.reps, this.where(), this.plan, this.ex));
     if (this.team) last.push(direction(this.floor, t.move, this.record));
     messages.push({ role: "user", content: last.join("\n") });
@@ -584,7 +584,7 @@ export class Call {
         if (!t.guarded) { t.held = []; this.unsay(t); }
       }
       for (const { who, text } of pieces) this.say(t, text, cut.kind, t.move ? who : this.floor);
-      t.song = cut.kind ? "" : cut.song;
+      t.song = cut.kind ? "" : cut.song || (t.move?.why === "sad" && this.song ? "NEXT" : ""); // a sad song is refused with a workout one, even if the model forgets
       return false;
     };
     try {

@@ -8,6 +8,7 @@ import { HELP, MOMENTS, NOTES, rules } from "./talk.ts";
 import { KEEP, allowed, askedFor, moveFor, recall } from "./trainers.ts";
 import { before, workouts } from "./workouts.ts";
 import { TRAINERS, TRAINER_IDS, type TrainerId } from "../frontend/trainers.js";
+import { SONGS } from "../frontend/songs.js";
 import { LANGUAGES } from "../frontend/lines.js";
 
 const rest = () => new Promise((r) => setImmediate(r));
@@ -150,6 +151,13 @@ test("sounding low brings Yaar, by himself", async () => {
   await f.say("मन नहीं कर रहा आज");
   assert.deepEqual(f.floors(), ["yaar ustad walked low"]);
   assert.deepEqual(f.of("say").map((m) => m.who), ["yaar"]);
+});
+
+test("a sad song brings a workout song, even if the model forgets to put one on", async () => {
+  const f = await fake({ replies: ["SAD: USTAD: नहीं।"] });
+  f.plan(); f.rep(1, 0); f.page({ type: "song", id: SONGS[0].id, playing: true, at: 5, length: 200 });
+  await f.say("चन्ना मेरेया लगा दो");
+  assert.deepEqual(f.of("song").map((m) => m.do), ["next"]);
 });
 
 test("a sad song: Ustad calls Yaar, and the song is still refused", async () => {
