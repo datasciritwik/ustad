@@ -22,9 +22,11 @@ Something broke, or he counted wrong? Tap **Copy results** on the last screen an
 
 Your video never leaves your device. The body tracking runs in your browser, and the page may only connect to the few services it needs. That also stops the tracking library sending Google its own usage figures.
 
-We save which exercise you did, how many he counted and refused, when, and for how long, so he can compare today with last time. It's kept under a random number your browser makes up, with no name, email, voice or video. "Delete my results" removes it all.
+We save which exercise you did, how many he counted and refused, when, and for how long, so he can compare today with last time. It's kept under a random number your browser makes up, with no email, voice or video. "Delete my results" removes it all.
 
-The board is off until you join it. Then anyone can see a made-up name, your streak and days trained, worked out from those saved workouts. Days on the board follow India's calendar. Leaving removes you from it at once. Just looking at the board doesn't send your number.
+You can type a name in Settings, or not: nobody asks for it. It stays in your browser and never goes to Sarvam, the model, or your share cards. Our server gets it only if you join the board.
+
+The board is off until you join it. Then anyone can see your name if you typed one, or a made-up one, with your streak and days trained, worked out from those saved workouts. Days on the board follow India's calendar. Leaving removes you from it at once. Just looking at the board doesn't send your number.
 
 The weights you lift, your day-by-day list and your last count stay in your browser. The server doesn't get them, and "Delete my results" clears them too. The lettering comes from Google Fonts.
 
@@ -45,7 +47,7 @@ Songs play in YouTube's own player, so YouTube knows a video was played, as it d
 - **Remembers your last workout.** When you stop, you see today against last time, and he tells you if it's your best
 - **Streak and today.** Home shows your streak from two days in a row, and what you've done today
 - **Attendance.** Your streak and best streak, the list of exercises for today or any day you tap, and a calendar of the days you came. Missed days cost you nothing
-- **The board.** Opt in to show a made-up name, your streak and days trained. The top 50 are listed, and yours is shown even if you're lower. New name or leave at any time
+- **The board.** Opt in to show your own name or a made-up one, your streak and days trained. The top 50 are listed, and yours is shown even if you're lower. Change the name or leave at any time. Common swear words and names that pretend to be us are refused, but that list isn't complete
 - **Show it off**: a card with your numbers and his rubber stamp, or a 5 second video of it. No camera footage, no name, no song
 - **Live conversation.** Tap Start once, then just talk. You can interrupt him. He answers about a second after you stop
 - **He shouts during the rep, not after it.** A half squat, or any half rep that goes down, gets a recorded "Aur neeche!" straight from your device, with no network in the way. If it would come late, he stays quiet
