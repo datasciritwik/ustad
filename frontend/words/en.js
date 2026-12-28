@@ -18,11 +18,11 @@ export const en = {
   privacyText: [
     "Your video never leaves this device.",
     "The weights you lift and your day-by-day list stay on this phone. Our server doesn’t get them.",
-    "We save the exercise, your counts, when and for how long, and which trainers came in and why, under a random number your browser makes up. No name, email, voice or video.",
+    "We save the exercise, your counts, when and for how long, and which trainers came in and why, under a random number your browser makes up. No email, voice or video.",
     "While he listens, your voice, your welcome answers and your past results go to Sarvam. We don’t store your voice or your answers.",
     "So one person can’t use up all the talking time, we keep a scrambled code of your internet connection for the day. Never the address itself.",
     "Songs come from YouTube and the letters from Google Fonts, so they see your visit.",
-    "If you join the board, everyone sees a made-up name, your streak and days trained. Leaving removes it.",
+    "Your name is optional and stays on this phone unless you join the board. There, everyone sees it, or a made-up one, with your streak and days trained. Leaving removes it.",
     "“Delete my results” removes all of it, here and on our server.",
   ],
   readyTitle: "Camera on?", readySub: "It checks whether each rep counts.",
@@ -119,6 +119,8 @@ export const en = {
   standBody: "Step back until it sees your whole body", handsUp: "Hands on a table, bench or chair, whole body in view", retired: "Old exercise", placeAny: "Get into the first position. Counting starts when it sees you.", body: "Show your whole body", side: "Turn sideways", facing: "Turn to face the phone", pose: "Get into position", holdStill: "Hold still", higher: "Higher", knees: "Knees in", legsOut: "Legs back", halfUp: "Not counted. That was half.", frameBack: "Step back", frameTilt: "Tilt the screen down", frameUp: "Tilt the screen up", frameMiddle: "Move to the middle", frameFar: "Move the phone further back", frameReady: "Ready!", whyAngle: "Turn a little sideways", whyLower: "Not low enough. Go lower", whyHigher: "Not high enough. Go higher", idleMove: "What are you looking at? Move!",
   // Today, the streak and the board
   todayOne: "Today: 1 workout", todayMany: "Today: {n} workouts", runOne: "day in a row", runMany: "days in a row", best: "Best streak: {n}", noneToday: "Nothing yet today.", board: "The board", boardStreak: "Streak", boardDays: "Days", boardLoading: "Loading…", boardEmpty: "Nobody yet. Be the first.", boardSees: "Everyone will see a made-up name, your streak and days trained. Nothing else.", boardJoin: "Put me on the board", boardYou: "You’re {name}", boardRename: "New name", boardLeave: "Leave the board",
+  // Your name, if you want one
+  yourName: "Your name", notSet: "Not set", nameWhat: "It’s optional. It stays on this phone, and others see it only if you join the board. Change it any time.", nameSave: "Save", nameRemove: "Remove my name", nameBad: "Use 1 to 20 letters or numbers, with at least one letter. No links or symbols.", nameTry: "Try another name.", nameFailed: "We couldn’t change it on the board, so nothing was saved. Check your internet and try again.", boardSeesYou: "Everyone will see the name {name}, your streak and days trained. Nothing else. If someone has that name already, we add a number.", boardType: "Type my own name",
   // The four trainers
   trainer: "Trainer", trainerTitle: "Who trains you?", trainerSub: "The others drop in when you need them.",
   trainerLines: { ustad: "Old-school and strict. Shouts because he cares.", fauji: "Short orders. No drama.", mummy: "Worried, proud, and good at guilt.", yaar: "Roasts you first, hypes you after." },

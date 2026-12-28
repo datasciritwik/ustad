@@ -46,7 +46,7 @@ const cases = [
   ["his face around the workout is the trainer you chose", () => {
     for (const name of ["home", "ready", "question", "reply"]) assert.notEqual(draw(name, { who: "yaar" }).replace(/face\d+/g, ""), draw(name).replace(/face\d+/g, ""), name);
   }],
-  ["settings can delete", () => assert.deepEqual(acts(draw("settings")), ["answers", "back", "forget", "home", "language", "privacy", "trainer"])],
+  ["settings can delete", () => assert.deepEqual(acts(draw("settings")), ["answers", "back", "forget", "home", "language", "name", "privacy", "trainer"])],
   ["the month starts on Monday and counts its days", () => {
     const html = draw("attendance", { days: ["2026-12-31", "2027-01-04", "2027-01-20"] });
     assert.match(html, /2 days this month/);

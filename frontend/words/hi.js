@@ -23,11 +23,11 @@ export const hi = {
   privacyText: [
     "Tumhari video is phone se bahar nahi jaati.",
     "Tumhare weights aur roz ki list sirf is phone pe rehte hain. Hamare server ko nahi milte.",
-    "Exercise, ginti, kab aur kitni der, aur kaunsa trainer kyun aaya, ek random number ke saath save hota hai. Na naam, na email, na awaaz, na video.",
+    "Exercise, ginti, kab aur kitni der, aur kaunsa trainer kyun aaya, ek random number ke saath save hota hai. Na email, na awaaz, na video.",
     "Jab woh sunta hai, tumhari awaaz, shuru ke jawab aur pichhle results Sarvam ke paas jaate hain. Awaaz aur jawab hum save nahi karte.",
     "Koi ek insaan saara baat karne ka time na le le, isliye tumhare internet connection ka ek ulta-pulta code ek din rakhte hain. Asli address kabhi nahi.",
     "Gaane YouTube se aur akshar Google Fonts se aate hain, toh unhe pata chalta hai tum aaye the.",
-    "Board join karo toh sabko ek banaya hua naam, tumhari streak aur kitne din dikhta hai. Chhodne par hat jaata hai.",
+    "Naam dena zaroori nahi. Board join na karo toh woh isi phone pe rehta hai. Board pe sabko woh, ya ek banaya hua naam, tumhari streak aur kitne din dikhta hai. Chhodne par hat jaata hai.",
     "“Mera data mitao” sab mita deta hai, yahan bhi aur server pe bhi.",
   ],
   readyTitle: "Camera on karein?", readySub: "Har rep gina jaaye ya nahi, yeh dekhta hai.",
@@ -119,6 +119,8 @@ export const hi = {
   standBody: "Peeche jao jab tak poora sharir na dikhe", handsUp: "Haath table, bench ya kursi par, poora sharir dikhe", retired: "Purani exercise", placeAny: "Pehli position mein aao. Dikhte hi ginti shuru.", body: "Poora sharir dikhao", side: "Side mein ghoomo", facing: "Phone ki taraf ghoomo", pose: "Position mein aao", holdStill: "Hilo mat", higher: "Aur upar", knees: "Ghutne andar", legsOut: "Pair peeche", halfUp: "Nahi gina. Aadha tha.", frameBack: "Peeche jao", frameTilt: "Screen neeche jhukao", frameUp: "Screen upar karo", frameMiddle: "Beech mein aao", frameFar: "Phone aur door rakho", frameReady: "Taiyaar!", whyAngle: "Thoda side mein ghoomo", whyLower: "Poora neeche nahi. Aur neeche", whyHigher: "Poora upar nahi. Aur upar", idleMove: "Kya dekh rahe ho? Chalo!",
   // Today, the streak and the board
   todayOne: "Aaj: 1 workout", todayMany: "Aaj: {n} workout", runOne: "din lagataar", runMany: "din lagataar", best: "Best streak: {n}", noneToday: "Aaj abhi kuch nahi.", board: "Board", boardStreak: "Streak", boardDays: "Din", boardLoading: "Load ho raha hai…", boardEmpty: "Abhi koi nahi. Pehla number tumhara.", boardSees: "Sabko ek banaya hua naam, tumhari streak aur kitne din dikhega. Aur kuch nahi.", boardJoin: "Board pe daalo", boardYou: "Board pe tum: {name}", boardRename: "Naya naam", boardLeave: "Board chhodo",
+  // Your name, if you want one
+  yourName: "Tumhara naam", notSet: "Nahi diya", nameWhat: "Zaroori nahi hai. Isi phone pe rehta hai, aur doosron ko tabhi dikhta hai jab tum board join karo. Kabhi bhi badal lo.", nameSave: "Save karo", nameRemove: "Mera naam hatao", nameBad: "1 se 20 akshar ya number likho, kam se kam ek akshar ho. Link ya symbol nahi.", nameTry: "Koi aur naam try karo.", nameFailed: "Board pe naam nahi badla, isliye kuch save nahi kiya. Internet dekho aur phir try karo.", boardSeesYou: "Sabko {name} naam, tumhari streak aur kitne din dikhega. Aur kuch nahi. Yeh naam kisi aur ka hua toh hum ek number jod denge.", boardType: "Apna naam likho",
   // The four trainers
   trainer: "Trainer", trainerTitle: "Kaun sambhalega?", trainerSub: "Zaroorat padi toh baaki bhi aa jayenge.",
   trainerLines: { ustad: "Purane style ka, sakht. Chillata hai kyunki parwah hai.", fauji: "Seedhe order. No drama.", mummy: "Chinta bhi, garv bhi, thode taane bhi.", yaar: "Pehle taang khinchega, phir josh dega." },

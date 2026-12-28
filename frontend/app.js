@@ -5,6 +5,7 @@ import { countedDays, streakOf } from "./greet.js";
 import { DEMO } from "./demo.js";
 import { EXERCISES } from "./exercises.js";
 import { keep, planOf, prefs, star, stepPlan, wipe } from "./prefs.js";
+import { cleanName } from "./name.js";
 import { trainerOf } from "./trainers.js";
 import { face } from "./face.js";
 import { QUESTIONS, SCREENS, coloursOf } from "./screens.js";
@@ -37,7 +38,7 @@ const show = (name, extra = extras[name] ?? {}) => {
   if (name === "home" || name === "finish") trail.length = 0;
   const focused = document.activeElement?.closest?.("#screen [data-act]");
   const key = prefs.plan.key;
-  const view = SCREENS[name]({ lang, step, mode: mode || EXERCISES[key].mode, answers: prefs.answers, last: prefs.last, talk: talking, sure, log: app.log.length, key, plan: planOf(key), days: prefs.days, entries: prefs.log, today: new Date(), stars: prefs.stars, shape, who: trainerOf(prefs.trainer), met: prefs.met, ...extra });
+  const view = SCREENS[name]({ lang, step, mode: mode || EXERCISES[key].mode, answers: prefs.answers, last: prefs.last, talk: talking, sure, log: app.log.length, key, plan: planOf(key), days: prefs.days, entries: prefs.log, today: new Date(), stars: prefs.stars, shape, who: trainerOf(prefs.trainer), met: prefs.met, called: prefs.name, ...extra });
   const el = $("#screen");
   el.style.cssText = coloursOf(trainerOf(prefs.trainer));
   const top = el.scrollTop, inner = el.querySelector(".co")?.scrollTop ?? 0;
@@ -213,8 +214,29 @@ const loadBoard = async () => {
 const onBoard = async (/** @type {() => Promise<void>} */ change) => {
   if (extras.board.busy) return;
   drawBoard({ ...extras.board, busy: true, failed: false });
-  try { await change(); } catch { return drawBoard({ ...extras.board, busy: false, failed: true }); }
+  try { await change(); } catch (e) { return drawBoard({ ...extras.board, busy: false, failed: refused(e) ? "name" : true }); }
   await loadBoard();
+};
+/** The board answered, and it won't show this name. */
+const refused = (/** @type {any} */ e) => ["400", "422"].includes(e?.message);
+
+/** Which change of name is the latest. */
+let naming = 0;
+/** Saves your name, or removes it. On the board, the board changes first: if that fails nothing changes here either, so the two never disagree without you knowing. */
+const rename = async (/** @type {string | undefined} */ name, /** @type {string} */ typed) => {
+  if (extras.name.busy) return;
+  const mine = ++naming, say = (/** @type {string} */ said) => { if (mine !== naming) return; extras.name = { typed, said }; if (screen === "name") { show("name"); $("#named").focus(); } };
+  if (prefs.board) {
+    show("name", { typed, busy: true });
+    try { if (!(await join({ name, rename: true }))) prefs.board = false; } catch (e) { return say(refused(e) ? "nameTry" : "nameFailed"); }
+    if (mine !== naming) return; // everything was deleted meanwhile, or there's a newer name
+  }
+  if (name) prefs.name = name; else delete prefs.name;
+  keep(); extras.name = {};
+  if (screen === "settings" || screen === "home") show(screen);
+  if (screen !== "name") return;
+  goBack();
+  if (screen === "board") { drawBoard({ state: "loading" }); loadBoard(); }
 };
 
 // What every tap on the other screens does.
@@ -248,16 +270,23 @@ const ACTS = {
   board: () => { go("board", undefined, { state: "loading" }); loadBoard(); },
   "board-retry": () => { drawBoard({ state: "loading" }); loadBoard(); },
   // Joining is remembered before asking: if the answer gets lost, the next look finds out.
-  join: () => { prefs.board = true; keep(); onBoard(() => join()); },
-  rename: () => onBoard(() => join(true)),
+  join: () => { prefs.board = true; keep(); onBoard(() => join({ name: prefs.name })); },
+  rename: () => onBoard(() => join({ rename: true })),
   leave: () => onBoard(async () => { await leave(); prefs.board = false; keep(); }),
   settings: () => go("settings"),
+  name: () => go("name"),
+  "name-save": () => {
+    const typed = $("#named").value, name = cleanName(typed);
+    if (name) return rename(name, typed);
+    show("name", { typed, said: "nameBad" }); $("#named").focus();
+  },
+  "name-remove": () => rename(undefined, prefs.name ?? ""),
   language: () => go("lang"),
   answers: () => { again = true; question(0); },
   privacy: () => go("privacy"),
   forget: async () => {
     if (!sure) { sure = true; return show("settings", {}); }
-    sure = false;
+    sure = false; naming++;
     try { await forget(); } catch { return show("settings", { failed: true }); }
     wipe(); app.log.length = 0; again = false; result = null; mode = ""; trail.length = 0; lang = pickLang([query.get("lang"), ...navigator.languages]);
     show("lang", {});
@@ -285,6 +314,8 @@ $("#screen").onclick = (e) => {
   if (button.dataset.act !== "forget") sure = false;
   ACTS[button.dataset.act](button);
 };
+// Enter in the name box presses Save by itself; the page must not reload.
+$("#screen").addEventListener("submit", (e) => e.preventDefault());
 $("#screen").addEventListener("click", (e) => { if (e.target.id === "card") playing?.skip(); });
 app.dress();
 show(prefs.met ? "home" : "lang");

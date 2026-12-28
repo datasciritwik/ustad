@@ -95,11 +95,11 @@ export const SCREENS = {
     });
   },
   home: (view) => {
-    const { lang, last, days = [], entries = [], today = new Date(), failed, who } = view, w = words(lang), { key, ex, plan } = planned(view), { line, n } = homeLine({ last, days, today });
+    const { lang, called, last, days = [], entries = [], today = new Date(), failed, who } = view, w = words(lang), { key, ex, plan } = planned(view), { line, n } = homeLine({ last, days, today });
     const streak = streakOf(countedDays(days, entries), today), did = todayLine(w, entries, dayOf(today));
     const run = streak >= 2 || did ? act("attendance", `${streak >= 2 ? `<b>${streak}</b>` : ""}<span>${streak >= 2 ? `<strong>${w.runMany}</strong>` : ""}${did ? `<small>${did}</small>` : ""}</span>`, "li run") : "";
     return page({
-      colour: "R", name: "home", top: `<span>${w.app}</span>${last ? `<span>${fill(w.lastCount, { n: last.counted })}</span>` : ""}`,
+      colour: "R", name: "home", top: `<span>${w.app}${called ? ` · <bdi>${plain(called)}</bdi>` : ""}</span>${last ? `<span>${fill(w.lastCount, { n: last.counted })}</span>` : ""}`,
       title: fill(w[line], { n: n ?? 0 }), mood: line === "homePain" ? "worry" : line === "homeGap" ? "glare" : streak >= 3 ? "proud" : "doubt", who,
       sub: failedNote(w, failed),
       body: run + link("plan", w.exercise[key], planText(w, ex, plan)) + link("change", w.change),
@@ -131,13 +131,23 @@ export const SCREENS = {
       end: act("plan-done", w.planDone, "go"),
     });
   },
-  settings: ({ lang, sure, failed, who }) => {
+  settings: ({ lang, sure, failed, who, called }) => {
     const w = words(lang);
     return page({
       colour: "W", name: "settings", top: act("back", w.back), title: w.settings, sub: failedNote(w, failed),
-      body: link("language", w.language, WORDS[lang]?.name) + link("trainer", w.trainer, nameOf(who, lang)) + link("answers", w.answers) + link("privacy", w.privacy) +
+      body: link("name", w.yourName, called ? `<bdi>${plain(called)}</bdi>` : w.notSet) + link("language", w.language, WORDS[lang]?.name) + link("trainer", w.trainer, nameOf(who, lang)) + link("answers", w.answers) + link("privacy", w.privacy) +
         `<a class="li" href="https://github.com/datasciritwik/ustad" target="_blank" rel="noopener"><b>${w.code}</b></a>` + link("forget", sure ? w.forgetSure : w.forget),
       end: act("home", w.home, "go"),
+    });
+  },
+  /** `called` is your name now, `typed` what's in the box after a try, `said` why that didn't work. Save sits right under the box, so a phone's keyboard doesn't cover it. */
+  name: ({ lang, called = "", typed = called, said = "", busy = false }) => {
+    const w = words(lang), off = busy ? " disabled" : "";
+    return page({
+      colour: "W", name: "name", top: act("back", w.back), title: w.yourName, titleAttrs: ' id="name-title"',
+      body: `<form id="naming"><input id="named" type="text" value="${plain(typed)}" maxlength="100" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" dir="auto" aria-labelledby="name-title" aria-describedby="${said ? "name-said " : ""}name-what"${said ? ' aria-invalid="true"' : ""}>` +
+        `${said ? `<p class="para" id="name-said" role="alert">${w[said]}</p>` : ""}<button class="go" data-act="name-save"${off}>${w.nameSave}</button></form>` +
+        `<p class="para" id="name-what">${w.nameWhat}</p>${called ? act("name-remove", w.nameRemove, "q", off) : ""}`,
     });
   },
   /** `day` is the one being looked at, today unless another was tapped. */
@@ -165,8 +175,8 @@ export const SCREENS = {
       end: act("board", w.board, "go") + `<p class="para">${came === 0 ? w.noDays : came === 1 ? w.dayCame : fill(w.daysCame, { n: came })}. ${w.attendanceNote}${starred ? ` ${w.starNote}` : ""}</p>` + act("home", w.home),
     });
   },
-  /** `state` is loading, failed or ready. `you` is there only once you've joined. `failed` means a tap didn't work. */
-  board: ({ lang, state = "loading", rows = [], you = null, busy = false, failed = false }) => {
+  /** `state` is loading, failed or ready. `you` is there only once you've joined. `failed` means a tap didn't work: "name" if it was the name itself. */
+  board: ({ lang, called, state = "loading", rows = [], you = null, busy = false, failed = false }) => {
     const w = words(lang), off = busy ? " disabled" : "";
     const line = (r, rank) => `<li${r.you ? ' class="me"' : ""}><span>${rank}</span><b dir="ltr">${plain(r.name)}</b><strong>${Number(r.streak)}</strong><span>${Number(r.days)}</span></li>`;
     let body = `<p class="para" role="status">${w.boardLoading}</p>`, end = "";
@@ -175,10 +185,10 @@ export const SCREENS = {
       // Lower than the list goes: your row comes after it.
       const below = you && !rows.some((r) => r.you) ? `<p class="gap" aria-hidden="true">⋯</p><ol class="honour mine">${line({ ...you, you: true }, Number(you.rank))}</ol>` : "";
       body = rows.length ? `<div class="heads" aria-hidden="true"><span>${w.boardStreak}</span><span>${w.boardDays}</span></div><ol class="honour">${rows.map((r, i) => line(r, i + 1)).join("")}</ol>${below}` : `<p class="empty">${w.boardEmpty}</p>`;
-      const said = failed ? `<p class="para" role="alert">${w.forgetFailed}</p>` : "";
+      const said = failed ? `<p class="para" role="alert">${failed === "name" ? w.nameTry : w.forgetFailed}</p>` : "", type = act("name", w.boardType, "q", off);
       end = said + (you
-        ? `<p class="para">${fill(w.boardYou, { name: `<b dir="ltr">${plain(you.name)}</b>` })}</p>` + act("rename", w.boardRename, "q", off) + act("leave", w.boardLeave, "q", off)
-        : `<p class="para">${w.boardSees}</p>` + act("join", w.boardJoin, "go", off));
+        ? `<p class="para">${fill(w.boardYou, { name: `<b dir="ltr">${plain(you.name)}</b>` })}</p>` + act("rename", w.boardRename, "q", off) + type + act("leave", w.boardLeave, "q", off)
+        : `<p class="para">${called ? fill(w.boardSeesYou, { name: `<b dir="ltr">${plain(called)}</b>` }) : w.boardSees}</p>` + act("join", w.boardJoin, "go", off) + type);
     }
     return page({ colour: "K", name: "board", top: act("back", w.back), title: w.board, body, end });
   },

@@ -119,10 +119,12 @@ test("reading the board sends no id until you've joined", async () => {
   await boardList(undefined);
   await boardList(true);
   await join();
-  await join(true);
+  await join({ rename: true });
+  await join({ name: "Rahul" });
+  await join({ name: "Rahul", rename: true });
   await leave();
   const user = kept.get("ustad");
-  assert.deepEqual(sent, [["POST", "/api/board/list", {}], ["POST", "/api/board/list", {}], ["POST", "/api/board/list", { user }], ["POST", "/api/board", { user }], ["POST", "/api/board", { user, rename: true }], ["DELETE", "/api/board", { user }]]);
+  assert.deepEqual(sent, [["POST", "/api/board/list", {}], ["POST", "/api/board/list", {}], ["POST", "/api/board/list", { user }], ["POST", "/api/board", { user }], ["POST", "/api/board", { user, rename: true }], ["POST", "/api/board", { user, name: "Rahul" }], ["POST", "/api/board", { user, rename: true, name: "Rahul" }], ["DELETE", "/api/board", { user }]]);
 });
 test("a refused request fails", async () => {
   globalThis.fetch = async () => new Response("no", { status: 429 });

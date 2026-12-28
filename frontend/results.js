@@ -46,11 +46,15 @@ export function boardList(joined) {
   const user = joined ? me(false) : null;
   return boardAsk("POST", "/api/board/list", user ? { user } : {});
 }
-/** Puts you on the board, or with `rename` gives you a new name. @param {boolean} [rename] */
-export async function join(rename) {
+/**
+ * Puts you on the board, or with `rename` changes your name there. Without a `name` you get a made-up one. Fails with "422" if the board won't show that name.
+ * @param {{ name?: string, rename?: boolean }} [how] @returns {Promise<string | null>} the name everyone sees, or null if you aren't on the board
+ */
+export async function join({ name, rename } = {}) {
   const user = me();
   if (!user) throw new Error("nowhere to keep it");
-  await boardAsk("POST", "/api/board", { user, ...(rename && { rename }) });
+  const got = await boardAsk("POST", "/api/board", { user, ...(rename && { rename }), ...(name && { name }) });
+  return got.name ?? null;
 }
 export async function leave() {
   const user = me(false);

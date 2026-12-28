@@ -574,3 +574,12 @@ test("the exercise in the address reaches him, and so does the plan", async (t) 
   assert.match(body, /seconds a set/);
   assert.match(body, /Set 1 of 3/);
 });
+test("a name sent along with the start never reaches the model or the voice", async () => {
+  const f = fake();
+  await f.call.start();
+  f.call.fromBrowser({ type: "start", trainer: "ustad", answers: { stops: 1 }, name: "Zubeida", user: { name: "Zubeida" } } as any);
+  f.call.fromBrowser({ type: "plan", set: 1, sets: 3, target: 8, state: "set", done: 0, name: "Zubeida" } as any);
+  await f.ask("उस्ताद, कितने हुए?");
+  assert.ok(f.prompts.length > 0, "he answered");
+  assert.ok(!JSON.stringify([f.prompts, f.voices.map((v) => v.got)]).includes("Zubeida"));
+});
