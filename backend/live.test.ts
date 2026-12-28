@@ -259,10 +259,10 @@ test("the player never plays a turn that was cut", () => {
   const sound: any = { currentTime: 0, destination: {}, createGain: node, createBufferSource: node, createBuffer: (_: number, n: number) => ({ duration: n / 24000, getChannelData: () => new Float32Array(n) }) };
   const mouth = speaker(sound), piece = new Int16Array(2400);
   assert.ok(mouth.add(1, piece));
-  sound.currentTime = 0.08;
+  sound.currentTime = 0.17;
   mouth.cut(1);
   sound.currentTime = 9;
-  assert.equal(mouth.played(), 50); // starts 30 ms in, and the clock stopped at the cut
+  assert.equal(mouth.played(), 50); // starts 120 ms in, and the clock stopped at the cut
   assert.ok(!mouth.add(1, piece));
   assert.ok(mouth.add(2, piece));
   assert.ok(!mouth.add(1, piece));

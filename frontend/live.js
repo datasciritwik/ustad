@@ -1,6 +1,7 @@
 // The browser's side of a call: send the mic, play what comes back, and shut up instantly when told.
 import { inTurn } from "./floor.js";
 
+const CUSHION = 0.12; // seconds kept in hand, because a phone's connection delivers unevenly
 /** Plays pieces of his voice back to back, and can be cut mid-word. @param {AudioContext} sound */
 export function speaker(sound, rate = 24000) {
   const volume = sound.createGain();
@@ -23,15 +24,17 @@ export function speaker(sound, rate = 24000) {
     get turn() { return turn; },
     /** Ms of sound here that hasn't played yet. */
     ahead: () => (queued.size ? Math.max(0, next - sound.currentTime) * 1000 : 0),
+    /** Ms until this point of the turn's sound is heard. @param {number} at */
+    until: (at) => Math.max(0, (from - sound.currentTime) * 1000 + at),
     /** @param {number} id @param {Int16Array} pcm */
     add(id, pcm) {
       if (id <= stopped || id < turn) return false; // late sound from a turn we've left
-      if (id > turn) { cut(turn); turn = id; total = 0; ended = false; level(1); from = next = sound.currentTime + 0.03; }
+      if (id > turn) { cut(turn); turn = id; total = 0; ended = false; level(1); from = next = sound.currentTime + CUSHION; }
       const buffer = sound.createBuffer(1, pcm.length, rate), out = buffer.getChannelData(0);
       for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
       const node = sound.createBufferSource();
       node.buffer = buffer; node.connect(volume);
-      if (next < sound.currentTime) { from += sound.currentTime - next; next = sound.currentTime; } // a gap: don't count it as heard
+      if (next < sound.currentTime) { const late = sound.currentTime + CUSHION; from += late - next; next = late; } // it ran dry: one short pause, not a stutter, and don't count it as heard
       node.start(next);
       next += buffer.duration; total += buffer.duration;
       queued.add(node);
@@ -55,7 +58,7 @@ export async function call({ sound, mic, lang, mind, ex, start, on }) {
   /** @type {AudioBufferSourceNode | undefined} */ let shouting;
   let over = false;
   await sound.audioWorklet.addModule("/mic.js");
-  const mouth = speaker(sound), heard = inTurn(on, mouth.ahead);
+  const mouth = speaker(sound), heard = inTurn(on, (m) => (m?.at === undefined ? mouth.ahead() : m.turn === undefined || m.turn === mouth.turn ? mouth.until(m.at) : 0));
   const ears = new AudioWorkletNode(sound, "mic"), hush = sound.createGain();
   hush.gain.value = 0; // Safari only runs a node that leads to the speakers
   sound.createMediaStreamSource(mic).connect(ears).connect(hush).connect(sound.destination);

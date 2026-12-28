@@ -49,7 +49,7 @@ export function comeBack({ reason, again, lasted, tries }) {
 /**
  * The server sends faster than anyone speaks. This holds back who has the floor, and their words, until the voice
  * before them has finished. Anything about pain passes at once.
- * @param {(m: any) => void} on @param {() => number} ahead ms of sound still to play @param {{ now?: () => number, later?: (f: () => void, ms: number) => any, cancel?: (id: any) => void }} [clock]
+ * @param {(m: any) => void} on @param {(m: any) => number} ahead ms until this message's voice is heard @param {{ now?: () => number, later?: (f: () => void, ms: number) => any, cancel?: (id: any) => void }} [clock]
  */
 export function inTurn(on, ahead, { now = () => performance.now(), later = setTimeout, cancel = clearTimeout } = {}) {
   let last = "", due = 0;
@@ -66,7 +66,7 @@ export function inTurn(on, ahead, { now = () => performance.now(), later = setTi
         return void waiting.push(entry);
       }
       if (!m.who || (m.type !== "floor" && m.type !== "say")) return on(m);
-      if (last && m.who !== last) due = Math.max(due, now() + ahead());
+      if (last && m.who !== last) due = Math.max(due, now() + ahead(m));
       last = m.who;
       const wait = due - now();
       if (wait <= 0 && !waiting.length) return on(m);

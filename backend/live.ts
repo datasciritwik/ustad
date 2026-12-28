@@ -16,7 +16,8 @@ const LOUD = 0.03; // mic loudness (RMS, 0 to 1) that sounds like you've started
 const RATE = 24000; // his voice, samples a second
 const MS_PER_CHAR = 65; // roughly how long one written letter takes him to say
 export const MAX_MS = 3 * 60_000, IDLE_MS = 40_000, SEEN_IDLE_MS = 90_000;
-const EARLY = 100; // ms before one trainer's last sound that the next one's leaves, so there's no hole between them
+const EARLY = 100; // ms before a trainer is heard that the page is told, with the exact moment. Their sound goes long before, so a slow connection leaves no hole
+const STOCK = 800; // ms of sound in hand before a handover starts, so the first voice can't run dry either
 const LAST = 3; // reps left in a set when the main trainer wants it back
 // More than a real phone ever sends: sound a little faster than it's spoken, and a few messages a second.
 const EARLY_MS = 5000, BYTES_PER_MS = 32, BURST = 100, PER_SECOND = 20;
@@ -208,7 +209,7 @@ export type Line = {
   close(): void; // every socket
 };
 /** One trainer's words within a turn. Most turns have one; a handover has two. */
-type Part = { who: TrainerId; text: string; audio: Uint8Array[]; audioMs: number; at: number; out: boolean; asked: number; finals: number };
+type Part = { who: TrainerId; text: string; audio: Uint8Array[]; audioMs: number; at: number; from: number; out: boolean; here: boolean; asked: number; finals: number };
 type Turn = {
   id: number; user: string; guess: boolean; confirmed: boolean; released: boolean; guarded: boolean;
   parts: Part[]; startedAt: number; playedMs: number | null; written: boolean; finished: boolean;
@@ -335,13 +336,13 @@ export class Call {
     const now = moveFor("asked", this.main, this.floor, trainerOf(id)); // the turn we cut may have moved the floor
     if (now) this.begin(open || MOMENTS.asked, false, !open, now);
   }
-  /** Their first sound is going out: from here on, they have the floor. */
-  private arrive(t: Turn, who: TrainerId) {
+  /** They're about to be heard: from here on, they have the floor. `at`: where in this turn's sound they start. */
+  private arrive(t: Turn, who: TrainerId, at?: number) {
     if (!t.move || who === this.floor) return;
     const { how, why } = t.move, from = this.floor;
     this.floor = who;
     if (counts(why)) this.switches++;
-    this.line.browser({ type: "floor", who, from, how, why });
+    this.line.browser({ type: "floor", who, from, how, why, ...(at !== undefined && { at }) });
   }
   /** What the page needs to carry on from here if the line drops. */
   private keep() {
@@ -671,14 +672,14 @@ export class Call {
     const voice = this.voices.get(who)!.line;
     let p = t.parts.at(-1);
     if (p?.who !== who) {
-      t.parts.push((p = { who, text: "", audio: [], audioMs: 0, at: 0, out: false, asked: 0, finals: 0 }));
+      t.parts.push((p = { who, text: "", audio: [], audioMs: 0, at: 0, from: 0, out: false, here: false, asked: 0, finals: 0 }));
       voice.send({ type: "config", data: { language_code: `${this.lang}-IN`, output_audio_codec: "linear16", speech_sample_rate: RATE, min_buffer_size: 30, ...sounds(who, kind ? "kind" : "strict") } });
     }
     p.text = `${p.text} ${piece}`.trim();
     p.asked++;
     voice.send({ type: "text", data: { text: piece } });
     voice.send({ type: "flush" });
-    if (p.out) this.line.browser({ type: "say", turn: t.id, text: p.text, kind: t.guarded, who });
+    if (p.here) this.line.browser({ type: "say", turn: t.id, text: p.text, kind: t.guarded, who, at: p.from });
   }
 
   /** Open someone's voice before they need it. */
@@ -713,7 +714,7 @@ export class Call {
   /** Is this trainer's part all in? Not while the model may still add to it. */
   private whole(t: Turn, p: Part) { return (t.written || p !== t.parts.at(-1)) && !waiting(p); }
 
-  /** Send what may be heard now. The next trainer's sound waits until the one before has nearly finished, so nobody talks over anybody and the screen changes on time. */
+  /** Send all the sound we have, in order: the page plays it back to back. Who is speaking is told only when it's their turn, so if you cut in, nobody unheard has arrived. */
   private flow(t: Turn) {
     if (this.turn !== t || !t.released) return;
     const now = this.now();
@@ -722,15 +723,20 @@ export class Call {
       const more = t.parts.slice(i + 1).some((q) => q.audio.length);
       if (!p.out) {
         if (!p.audio.length) { if (this.whole(t, p) || (more && now > end + 1500)) continue; return; } // their voice never came
-        if (i && now < end - EARLY) return;
         p.out = true; p.at = i ? Math.max(now, end) : t.startedAt;
-        this.arrive(t, p.who);
-        this.line.browser({ type: "say", turn: t.id, text: p.text, kind: t.guarded, who: p.who });
+        p.from = Math.round(t.parts.slice(0, i).reduce((ms, q) => ms + (q.out ? q.audioMs : 0), 0));
       }
+      if (!p.here && now >= p.at - EARLY) this.meetNow(t, p);
       for (const pcm of p.audio.splice(0)) this.sendAudio(t, pcm);
       end = p.at + p.audioMs;
       if (!this.whole(t, p) && !(more && now > end + 1500)) return;
     }
+  }
+
+  private meetNow(t: Turn, p: Part) {
+    p.here = true;
+    this.arrive(t, p.who, p.from);
+    this.line.browser({ type: "say", turn: t.id, text: p.text, kind: t.guarded, who: p.who, at: p.from });
   }
 
   private sendAudio(t: Turn, pcm: Uint8Array) {
@@ -745,6 +751,8 @@ export class Call {
     const t = this.turn, now = this.now();
     if (!t || t.released || !t.confirmed || now - t.endAt < HOLD || now < this.shout.until) return;
     if (!t.parts[0]?.audio.length && !(now - t.endAt > 3000 && t.parts.some((p) => p.audio.length))) return;
+    const first = t.parts[0];
+    if (t.move && first.audioMs < STOCK && !this.whole(t, first) && now - t.endAt < 2500) return;
     if (this.uttering || (this.loudAt > t.endAt + 250 && now - this.loudAt < 200)) return;
     t.released = true; t.startedAt = now; this.carry = ""; this.old = null;
     if (!t.guarded && !t.note && this.plan?.state !== "pause") this.hurtAt = null; // an ordinary answer: it's over
@@ -765,13 +773,14 @@ export class Call {
   private finish(t: Turn) {
     if (this.turn !== t || t.finished || !t.released || !t.written || t.held.length || t.parts.some((p) => waiting(p) || p.audio.length)) return;
     t.finished = true;
-    if (t.move) this.arrive(t, t.move.to); // even if their own voice failed
+    if (t.move && t.parts.every((p) => p.here || !p.out)) this.arrive(t, t.move.to); // even if their own voice failed
     if (t.past) { t.past.said = textOf(t); t.past.by = t.parts.map(({ who, text }) => ({ who, text })); }
     this.line.browser({ type: "end", turn: t.id });
   }
 
   /** His turn is over: the browser has played it all. */
   private settle() {
+    for (const p of this.turn?.parts ?? []) if (p.out && !p.here) this.meetNow(this.turn!, p); // the page got there first
     this.old = this.turn; this.turn = null; this.finishedAt = this.active = this.now();
     this.duck(false);
     this.keep();

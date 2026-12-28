@@ -119,9 +119,29 @@ test("three refused reps in a row: Ustad calls Fauji, in order, in two voices", 
   await f.later(300);
   assert.deepEqual(f.of("say").map((m) => [m.who, m.text]), [["ustad", "ustad बोला।"], ["fauji", "fauji बोला।"]]);
   assert.deepEqual(f.floors(), ["fauji ustad called half"]);
-  assert.ok(f.sent.findIndex((m) => m.type === "floor") < f.sent.findLastIndex((m) => m instanceof Uint8Array), "with his first sound");
+  assert.equal(f.of("floor")[0].at, 1000, "at the exact point where Ustad's sound ends");
   assert.equal(new Set(f.of("say").map((m) => m.turn)).size, 1, "one turn, so the page plays it in order");
   assert.equal(f.call.floor, "fauji"); assert.equal(f.call.switches, 1);
+});
+
+test("a handover leaves no hole: the next voice's sound is there long before it's needed, but nobody is announced early", async () => {
+  const f = await fake(); f.plan(); await f.halves();
+  const sound = () => f.sent.filter((m) => m instanceof Uint8Array).length;
+  f.audio("ustad", 500); await f.later(400);
+  assert.equal(sound(), 0, "half a second in hand is too little to start on");
+  f.audio("ustad", 1500); f.finals("ustad"); f.audio("fauji", 700); await f.later(100);
+  assert.equal(sound(), 3, "Fauji's sound left 1.9 s early");
+  assert.deepEqual(f.floors(), []); assert.equal(f.call.floor, "ustad");
+  f.finals("fauji"); await f.later(1700); assert.deepEqual(f.floors(), []);
+  await f.later(200);
+  assert.deepEqual([f.floors(), f.of("floor")[0].at, f.of("say").at(-1).at], [["fauji ustad called half"], 2000, 2000]);
+});
+test("cut in before the second is heard, though his sound was already sent: he never came", async () => {
+  const f = await fake(); f.plan(); await f.halves();
+  f.audio("ustad", 2000); f.finals("ustad"); f.audio("fauji", 1000); f.finals("fauji"); await f.later(1200);
+  f.ears("vad.speech_start"); f.ears("transcript.partial", "प्रोटीन के लिए क्या");
+  assert.deepEqual([f.floors(), f.call.floor, f.call.switches], [[], "ustad", 0]);
+  assert.deepEqual(f.call.history.at(-1)!.by.map((b) => b.who), ["ustad"]);
 });
 
 test("a good rep in between, or only two, brings nobody", async () => {

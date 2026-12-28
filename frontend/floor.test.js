@@ -131,3 +131,10 @@ test("the trainer you chose is kept, and only if we know him", () => {
   assert.equal(restore({ trainer: "constructor" }).trainer, "ustad");
   assert.equal(restore({}).trainer, undefined);
 });
+
+test("a message that says where its voice starts waits for exactly that, however much sound is queued behind", () => {
+  let at = 0; const got = [], jobs = [];
+  const t = inTurn((m) => got.push(m.type), (m) => (m.at === undefined ? 9000 : m.at - at), { now: () => at, later: (f, ms) => jobs.push([at + ms, f]), cancel: () => {} });
+  t.see({ type: "say", who: "ustad", at: 0 }); at = 1900; t.see({ type: "floor", who: "fauji", at: 2000 });
+  assert.deepEqual([got, jobs[0][0]], [["say"], 2000]);
+});
