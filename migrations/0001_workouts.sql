@@ -1,4 +1,4 @@
--- No names, emails, voice or video. user_id is a hash of a random number your browser made up.
+-- No names, emails, voice or video in these two tables. user_id is a hash of a random number your browser made up.
 CREATE TABLE users (
   user_id TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL

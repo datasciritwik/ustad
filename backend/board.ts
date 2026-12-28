@@ -1,4 +1,6 @@
-// The public board: only people who asked to be on it, under a made-up name, with their streak and days trained.
+// The public board: only people who asked to be on it, under their own name if they typed one or a made-up one, with their streak and days trained.
+import { cleanName } from "../frontend/name.js";
+import { fit } from "./names.ts";
 import { hash, isId, read, reply, type Database, type Limit } from "./workouts.ts";
 
 // Funny and kind. Nothing about bodies, caste, religion, gender, region or politics.
@@ -31,7 +33,17 @@ WITH days AS (
 SELECT rank, name, streak, days, user_id = ? AS you FROM ranked WHERE rank <= ${TOP} OR user_id = ? ORDER BY rank`;
 type Row = { rank: number; name: string; streak: number; days: number; you: number };
 
-/** POST /api/board joins or renames, DELETE leaves. POST /api/board/list reads the board. */
+/** The name they typed, with a number if someone else has it: "Rahul", then "Rahul 2". */
+async function freeName(DB: Database, name: string, user: string): Promise<string> {
+  // Everything that starts with "Rahul " sorts before "Rahul!".
+  const { results } = await DB.prepare("SELECT name FROM board WHERE (name = ? OR (name > ? AND name < ?)) AND user_id <> ?").bind(name, `${name} `, `${name}!`, user).all<{ name: string }>();
+  const taken = new Set(results.map((r) => r.name));
+  let free = name;
+  for (let n = 2; taken.has(free); n++) free = `${name} ${n}`;
+  return free;
+}
+
+/** POST /api/board joins, or with `rename` changes the name of someone on it; `name` is the one they typed, if any. DELETE leaves. POST /api/board/list reads the board. */
 export async function board(req: Request, url: URL, env: { DB?: Database; SAVE_LIMIT?: Limit }, now = Date.now(), random = Math.random): Promise<Response> {
   const list = url.pathname === "/api/board/list";
   if (req.method !== "POST" && (list || req.method !== "DELETE")) return reply({ error: "Not found" }, 404);
@@ -55,12 +67,20 @@ export async function board(req: Request, url: URL, env: { DB?: Database; SAVE_L
     return reply({ deleted: true });
   }
 
+  // Our page checks the name too, but anyone can write to this address.
+  const typed = m.name === undefined ? undefined : cleanName(m.name);
+  if (typed === null) return reply({ error: "That name won't work" }, 400);
+  if (typed && !fit(typed)) return reply({ error: "Try another name" }, 422);
+
   const mine = () => DB.prepare("SELECT name FROM board WHERE user_id = ?").bind(user).first<{ name: string }>();
   const old = (await mine())?.name;
-  if (old && m.rename !== true) return reply({ name: old });
-  // Someone else may have the name already, so try a few.
+  if (!old && m.rename === true) return reply({ name: null }); // a new name never puts you on the board
+  // Joining again keeps what you have, unless you've typed a different name since.
+  if (old && m.rename !== true && (!typed || old.replace(/ \d+$/, "") === typed || old === typed)) return reply({ name: old });
+  // Someone else may have the name already, or take it this very moment, so try a few.
   for (let tries = 0; tries < 20; tries++) {
-    const name = makeName(random);
+    const name = typed ? await freeName(DB, typed, user) : makeName(random);
+    if (name === old && typed) return reply({ name });
     await DB.batch(old
       ? [DB.prepare("UPDATE OR IGNORE board SET name = ? WHERE user_id = ?").bind(name, user)]
       : [DB.prepare("INSERT OR IGNORE INTO users (user_id, created_at) VALUES (?, ?)").bind(user, now),

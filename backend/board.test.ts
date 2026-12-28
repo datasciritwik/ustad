@@ -67,6 +67,74 @@ test("names come from forty kind words each, and a number from 1 to 99", () => {
   assert.equal(makeName(() => 0.999999), `${FIRST[39]} ${SECOND[39]} 99`);
 });
 
+const say = async (env: any, body: object, o: Options = {}) => { const r = await send(env, body, o); return [r.status, ((await r.json()) as any).name]; };
+test("you join under the name you typed, tidied by the server too", async () => {
+  const env = base();
+  assert.deepEqual(await say(env, { user: ME, name: "  Rahul   Ｋumar " }), [200, "Rahul Kumar"]);
+  assert.equal((await list(env, YOU)).rows[0].name, "Rahul Kumar");
+});
+test("a taken name gets the next number, and your own never counts against you", async () => {
+  const env = base();
+  assert.deepEqual(await say(env, { user: who(1), name: "Rahul" }), [200, "Rahul"]);
+  assert.deepEqual(await say(env, { user: who(2), name: "Rahul" }), [200, "Rahul 2"]);
+  assert.deepEqual(await say(env, { user: who(3), name: "Rahul" }), [200, "Rahul 3"]);
+  assert.deepEqual(await say(env, { user: who(4), name: "Rahul Kumar" }), [200, "Rahul Kumar"], "a longer name isn't the same name");
+  assert.deepEqual(await say(env, { user: who(2), name: "Rahul" }), [200, "Rahul 2"], "sent twice, it stays");
+  assert.deepEqual(await say(env, { user: who(1), name: "Rahul", rename: true }), [200, "Rahul"]);
+  await send(env, { user: who(1) }, { method: "DELETE" });
+  assert.deepEqual(await say(env, { user: who(2), name: "Rahul" }), [200, "Rahul 2"], "joining again changes nothing");
+  assert.deepEqual(await say(env, { user: who(1), name: "Rahul" }), [200, "Rahul"]);
+  await send(env, { user: who(2) }, { method: "DELETE" });
+  assert.deepEqual(await say(env, { user: who(5), name: "Rahul" }), [200, "Rahul 2"], "a free number is used again");
+  assert.deepEqual(await say(env, { user: who(6), name: "राहुल" }), [200, "राहुल"]);
+  assert.deepEqual(await say(env, { user: who(7), name: "राहुल" }), [200, "राहुल 2"]);
+});
+test("someone takes the name while we look: you get the next one", async () => {
+  const env = base(), batch = env.DB.batch;
+  await join(env, YOU);
+  let raced = false;
+  env.DB.batch = async (all: any[]) => { if (!raced) { raced = true; env.db.prepare("UPDATE board SET name = 'Rahul'").run(); } return batch(all); };
+  assert.deepEqual(await say(env, { user: ME, name: "Rahul" }), [200, "Rahul 2"]);
+});
+test("changing the name, and removing it for a made-up one", async () => {
+  const env = base(); await join(env, ME);
+  assert.deepEqual(await say(env, { user: ME, name: "Asha", rename: true }), [200, "Asha"]);
+  const [status, made] = await say(env, { user: ME, rename: true });
+  assert.equal(status, 200);
+  assert.match(made, /^[A-Z][a-z]+ [A-Z][a-z]+ [1-9][0-9]?$/);
+  assert.ok(!JSON.stringify(env.db.prepare("SELECT * FROM board").all()).includes("Asha"), "the typed name is gone");
+});
+test("a new name never puts you on the board", async () => {
+  const env = base();
+  for (const body of [{ user: ME, rename: true }, { user: ME, rename: true, name: "Asha" }]) assert.deepEqual(await say(env, body), [200, null]);
+  assert.equal(count(env, "board"), 0); assert.equal(count(env, "users"), 0);
+});
+test("the server checks the name itself, and a refused one changes nothing", async () => {
+  const env = base();
+  assert.equal((await send(env, { user: ME, name: "gandu" })).status, 422);
+  assert.equal(count(env, "board"), 0);
+  const mine = await join(env, ME);
+  for (const rename of [true, false]) {
+    for (const name of ["<b>x</b>", "a@b", "evil.com", "\u202eRahul", "", "x".repeat(21), 5, null, ["Rahul"], {}]) assert.equal((await send(env, { user: ME, name, rename })).status, 400, JSON.stringify(name));
+    for (const name of ["Ustad", "f.u.c.k", "चूतिया"]) {
+      const r = await send(env, { user: ME, name, rename });
+      assert.equal(r.status, 422, name);
+      assert.deepEqual(await r.json(), { error: "Try another name" });
+    }
+  }
+  assert.equal((await list(env, ME)).you.name, mine);
+});
+test("the longest name fits in what the server reads", async () => {
+  const env = base(), name = "क्षि".repeat(20);
+  assert.deepEqual(await say(env, { user: ME, name, rename: false }), [200, name]);
+});
+test("deleting everything deletes a typed name", async () => {
+  const env = base(), url = new URL("https://u.test/api/workouts");
+  await send(env, { user: ME, name: "Asha" });
+  await workouts(new Request(url, { method: "DELETE", headers: { Origin: url.origin }, body: JSON.stringify({ user: ME }) }), url, env);
+  assert.equal(count(env, "board"), 0);
+});
+
 test("days change at midnight in India", async () => {
   const env = base(); await join(env, ME);
   train(env, ME, at(19, "23:59")); train(env, ME, at(20, "00:01")); // the same day in London
