@@ -8,6 +8,10 @@ A strict, funny gym trainer for people who don't want to work out. He counts you
 
 **The problem:** a video or a rep-counting app lets you cheat. Do half a squat, or quit early, and nobody says a word. Ustad sees it, refuses it, and argues with you in your own language.
 
+[![Watch the demo video: 2 minutes 16 seconds on YouTube](.github/demo.jpg)](https://youtu.be/s55TI-8kyNk)
+
+**[Watch the demo](https://youtu.be/s55TI-8kyNk)** (2:16), or try it yourself:
+
 ### [Try it: ustad.meetdev.in](https://ustad.meetdev.in)
 
 This is an early test version. Turn the sound on, put your phone where the ready screen tells you, and step back until it sees you. Nothing counts until you're in the start position and hold it for a moment.
