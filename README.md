@@ -1,6 +1,12 @@
 # Ustad
 
-A strict, funny gym trainer for people who don't want to work out. He counts your reps through the camera and shouts at you when you do half, in 10 Indian languages.
+A strict, funny gym trainer for people who don't want to work out. He counts your reps through the camera and shouts at you when you do half, in 10 Indian languages. When he can't get through to you, he calls in Fauji, Mummy or Yaar.
+
+[![Live](https://img.shields.io/badge/live-ustad.meetdev.in-f22f1d)](https://ustad.meetdev.in) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-0d0c0c)](LICENSE) [![Built with Sarvam](https://img.shields.io/badge/built_with-Sarvam-4f6b35)](#which-sarvam-products-it-uses)
+
+![The four trainers: Ustad, Fauji, Mummy and Yaar](.github/trainers.png)
+
+**The problem:** a video or a rep-counting app lets you cheat. Do half a squat, or quit early, and nobody says a word. Ustad sees it, refuses it, and argues with you in your own language.
 
 ### [Try it: ustad.meetdev.in](https://ustad.meetdev.in)
 
@@ -14,15 +20,62 @@ Pick your language, answer three quick questions or skip them, choose Gym or Cal
 2. Do a half one. He won't count it.
 3. Do nothing. He'll have something to say about that too.
 4. Talk to him while you squat. Ask "Ustad, kitne hue?"
-5. Tap Stop halfway through a set. He won't like it.
+5. Do three half squats in a row. He calls Fauji.
+6. Say "Mummy ko bulao". She comes.
+7. Tap Stop halfway through a set. He won't like it.
 
 Something broke, or he counted wrong? Tap **Copy results** on the last screen and [open an issue](https://github.com/datasciritwik/ustad/issues).
+
+## Which Sarvam products it uses
+
+| Product | What it does here | Where |
+|---|---|---|
+| **Saaras v4**, realtime | Turns what you say into words while you're still speaking | [`backend/live.ts`](backend/live.ts) |
+| **Token Factory**, Gemma 4 | Decides if you were talking to him, and writes the reply | [`backend/sarvam.ts`](backend/sarvam.ts) |
+| **Sarvam 105B** | Can write the replies instead: add `?mind=105b` to the address | [`backend/sarvam.ts`](backend/sarvam.ts) |
+| **Bulbul v4 Flash** | Says the replies live, in four voices. Also recorded every shout | [`backend/live.ts`](backend/live.ts), [`backend/voices.ts`](backend/voices.ts) |
+| **Sarvam Translate** | Puts our recordings into English so we can check them. Not used while you work out | `npm run hear` |
+
+Body tracking is the one part that isn't Sarvam: it's MediaPipe Pose, running in your browser.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph phone["Your phone or laptop"]
+    cam[Camera] --> pose[MediaPipe Pose] --> count["Rep counter<br/>plain rules, no AI"]
+    count -->|half rep| shout[Recorded shout]
+    mic[Microphone]
+    speaker[Speaker]
+    shout --> speaker
+  end
+  subgraph worker["Cloudflare Worker"]
+    call["Live call<br/>handover rules, safety"]
+    meter[Daily talk limit]
+    db[("D1: workouts")]
+  end
+  subgraph sarvam["Sarvam"]
+    saaras[Saaras v4]
+    mind["Token Factory<br/>Gemma 4 or 105B"]
+    bulbul[Bulbul v4 Flash]
+  end
+  mic -->|voice| call
+  count -->|rep counts| call
+  call <--> saaras
+  call <--> mind
+  call <--> bulbul
+  call -->|reply| speaker
+  call --- meter
+  call --- db
+```
+
+Video never leaves the phone. A shout for a half rep doesn't use the network either, so a slow connection can't make it late.
 
 ## Your privacy
 
 Your video never leaves your device. The body tracking runs in your browser, and the page may only connect to the few services it needs. That also stops the tracking library sending Google its own usage figures.
 
-We save which exercise you did, how many he counted and refused, when, and for how long, so he can compare today with last time. It's kept under a random number your browser makes up, with no email, voice or video. "Delete my results" removes it all.
+We save which exercise you did, how many he counted and refused, when, for how long, and which trainers came in and why, so he can compare today with last time. It's kept under a random number your browser makes up, with no email, voice or video. "Delete my results" removes it all.
 
 You can type a name in Settings, or not: nobody asks for it. It stays in your browser and never goes to Sarvam, the model, or your share cards. Our server gets it only if you join the board.
 
@@ -44,6 +97,7 @@ Songs play in YouTube's own player, so YouTube knows a video was played, as it d
 - Rests you for 45 seconds between sets, with the song still on. Pause any time, or say something hurts
 - Plays a workout song during the set, pauses it while either of you talks, and starts the next one by itself. If your browser blocks YouTube, the workout carries on without music. On a phone, swipe between the song and the camera. The song keeps playing on both, and he counts on both. Ustad runs the music too: ask him for another song, a minute ahead or the start again, or watch him change it himself when you do half squats, slow down or get eight good ones in a row
 - Shouts in Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia, using Sarvam's Bulbul v4 Flash. Native speakers haven't checked them all yet, so corrections are welcome
+- **Four trainers, one conversation.** Pick who trains you. The others drop in when they're needed, and the screen says who came and why. Call anyone by name, or tap a face in a rest. All four can talk in every language, but Fauji, Mummy and Yaar have recorded shouts of their own only in Hindi
 - **Remembers your last workout.** When you stop, you see today against last time, and he tells you if it's your best
 - **Streak and today.** Home shows your streak from two days in a row, and what you've done today
 - **Attendance.** Your streak and best streak, the list of exercises for today or any day you tap, and a calendar of the days you came. Missed days cost you nothing
@@ -75,6 +129,23 @@ To talk to him, or to record new lines, copy `.env.example` to `.env` and add a 
 ## How the conversation works
 
 [`backend/live.ts`](backend/live.ts) joins three Sarvam services over one connection from your browser: Saaras v4 hears you as you speak, Gemma 4 on Token Factory writes the reply, and Bulbul v4 Flash says it. `?mind=105b` tries Sarvam 105B instead. Talking stops at 3 minutes a session, 15 minutes a day for one person and 60 minutes a day across everyone, so nobody can use up the credit or take it all. People on the same internet connection share the 15 minutes. When they run out he says so on screen, and counting carries on.
+
+## How the trainers hand over
+
+The model never decides on its own to bring someone in. It can only mark what you said as an excuse, sounding low, or asking for a sad song. Plain rules in [`backend/trainers.ts`](backend/trainers.ts) decide the rest. With Ustad as your main trainer:
+
+| What happens | Who comes in |
+|---|---|
+| Three half reps in a row | Fauji |
+| Your second excuse | Mummy |
+| You sound low or bored | Yaar |
+| You ask for a sad song | Yaar, and the song is refused |
+| The last three reps, and you're slowing down | Your main trainer comes back |
+| You beat your own record | All four |
+| You ask for someone | Whoever you named |
+| Something hurts | Nobody. The jokes stop |
+
+At most two switches a workout happen without you asking, not counting your main trainer coming back or a record. All four read the same conversation, the last eight exchanges, so Mummy knows what you told Ustad. If the connection drops, they pick up where you left off.
 
 ## How it counts
 
