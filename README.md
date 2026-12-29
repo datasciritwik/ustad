@@ -41,7 +41,7 @@ Body tracking is the one part that isn't Sarvam: it's MediaPipe Pose, running in
 ## How it fits together
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph phone["Your phone or laptop"]
     cam[Camera] --> pose[MediaPipe Pose] --> count["Rep counter<br/>plain rules, no AI"]
     count -->|half rep| shout[Recorded shout]
