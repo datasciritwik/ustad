@@ -44,34 +44,7 @@ Body tracking is the one part that isn't Sarvam: it's MediaPipe Pose, running in
 
 ## How it fits together
 
-```mermaid
-flowchart TB
-  subgraph phone["Your phone or laptop"]
-    cam[Camera] --> pose[MediaPipe Pose] --> count["Rep counter<br/>plain rules, no AI"]
-    count -->|half rep| shout[Recorded shout]
-    mic[Microphone]
-    speaker[Speaker]
-    shout --> speaker
-  end
-  subgraph worker["Cloudflare Worker"]
-    line["Live call<br/>handover rules, safety"]
-    meter[Daily talk limit]
-    db[("D1: workouts")]
-  end
-  subgraph sarvam["Sarvam"]
-    saaras[Saaras v4]
-    mind["Token Factory<br/>Gemma 4 or 105B"]
-    bulbul[Bulbul v4 Flash]
-  end
-  mic -->|voice| line
-  count -->|rep counts| line
-  line <--> saaras
-  line <--> mind
-  line <--> bulbul
-  line -->|reply| speaker
-  line --- meter
-  line --- db
-```
+![How Ustad fits together. On your phone: the camera feeds a pose model, a rep counter with plain rules, and recorded shouts, and video never leaves the phone. Your voice and rep counts go to a Cloudflare Worker, which talks to Sarvam: Saaras v4 hears, Gemma 4 or 105B on Token Factory thinks, Bulbul v4 Flash speaks. His reply comes back to your speaker.](.github/architecture.png)
 
 Video never leaves the phone. A shout for a half rep doesn't use the network either, so a slow connection can't make it late.
 
