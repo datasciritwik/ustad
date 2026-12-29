@@ -50,7 +50,7 @@ flowchart LR
     shout --> speaker
   end
   subgraph worker["Cloudflare Worker"]
-    call["Live call<br/>handover rules, safety"]
+    line["Live call<br/>handover rules, safety"]
     meter[Daily talk limit]
     db[("D1: workouts")]
   end
@@ -59,14 +59,14 @@ flowchart LR
     mind["Token Factory<br/>Gemma 4 or 105B"]
     bulbul[Bulbul v4 Flash]
   end
-  mic -->|voice| call
-  count -->|rep counts| call
-  call <--> saaras
-  call <--> mind
-  call <--> bulbul
-  call -->|reply| speaker
-  call --- meter
-  call --- db
+  mic -->|voice| line
+  count -->|rep counts| line
+  line <--> saaras
+  line <--> mind
+  line <--> bulbul
+  line -->|reply| speaker
+  line --- meter
+  line --- db
 ```
 
 Video never leaves the phone. A shout for a half rep doesn't use the network either, so a slow connection can't make it late.
